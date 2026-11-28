@@ -108,7 +108,7 @@ st.markdown(f"""
 st.title("🛰️ MON101 • วัดพื้นที่แปลง")
 st.caption("GALAXY SATELLITE FIELD SYSTEM | ภาพดาวเทียม • GPS • ปักหมุด • คำนวณพื้นที่ • ประเมินค่าบริการ")
 st.info(
-    "วิธีใช้: กด GPS เพื่อไปยังตำแหน่งปัจจุบัน จากนั้นเลื่อน/ซูมภาพให้มุมแปลงอยู่ใต้กากบาท "
+    "วิธีใช้: กด GPS แล้วปักหมุดตามมุมแปลง — สามารถลากหมุดที่ปักแล้วเพื่อปรับตำแหน่งได้ "
     "แล้วกดปักหมุด ทำซ้ำให้ครบทุกมุม (อย่างน้อย 3 จุด) ระบบจะคำนวณพื้นที่ให้อัตโนมัติ"
 )
 
@@ -133,6 +133,16 @@ html,body{margin:0;padding:0;background:#030914;color:#f5fbff;font-family:system
 .crosshair:before{width:46px;height:3px;left:0;top:21px}
 .crosshair:after{width:3px;height:46px;left:21px;top:0}
 .cross-dot{position:absolute;left:50%;top:50%;width:10px;height:10px;transform:translate(-50%,-50%);border:2px solid white;background:#ff2020;border-radius:50%}
+.small-point-pin{background:transparent!important;border:0!important}
+.small-point-pin span{
+ display:flex;align-items:center;justify-content:center;
+ width:18px;height:18px;border-radius:50%;
+ background:#ff304f;border:2px solid #fff;color:#fff;
+ font-size:10px;font-weight:900;line-height:1;
+ box-shadow:0 1px 5px #000b,0 0 7px #ff304f88;
+}
+.leaflet-marker-draggable{cursor:grab!important}
+.leaflet-marker-draggable:active{cursor:grabbing!important}
 #loading{position:absolute;z-index:1800;left:50%;top:50%;transform:translate(-50%,-50%);background:#061326ed;color:white;padding:14px 18px;border:1px solid #00cfff;border-radius:12px;font-weight:800;box-shadow:0 0 22px #00cfff66;text-align:center;display:block}
 .panel{background:linear-gradient(135deg,#071326,#101b34);color:#f9fafb;padding:12px;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;border:1px solid #164b70;border-top:0}
 .card{background:linear-gradient(145deg,#142643,#091426);border:1px solid #23527a;border-radius:11px;padding:10px;min-width:0}
@@ -207,7 +217,24 @@ function areaM2(coords){
 function fmt(n,d){return Number(n||0).toLocaleString("th-TH",{minimumFractionDigits:d,maximumFractionDigits:d})}
 function render(){
  pointLayer.clearLayers();shapeLayer.clearLayers();
- points.forEach((p,i)=>L.circleMarker(p,{radius:6,weight:2,color:"#fff",fillColor:"#ff3030",fillOpacity:1}).bindTooltip("จุด "+(i+1)).addTo(pointLayer));
+ points.forEach((p,i)=>{
+  const marker=L.marker(p,{
+   draggable:true,
+   icon:L.divIcon({
+    className:"small-point-pin",
+    html:'<span>'+(i+1)+'</span>',
+    iconSize:[18,18],
+    iconAnchor:[9,9]
+   })
+  }).bindTooltip("จุด "+(i+1)+" — ลากเพื่อปรับตำแหน่ง");
+  marker.on("dragend",function(){
+   const pos=marker.getLatLng();
+   points[i]=[Number(pos.lat.toFixed(8)),Number(pos.lng.toFixed(8))];
+   render();
+   status("ปรับตำแหน่งหมุดจุดที่ "+(i+1)+" แล้ว — คำนวณพื้นที่ใหม่เรียบร้อย");
+  });
+  marker.addTo(pointLayer);
+ });
  if(points.length>=2)L.polyline(points,{color:"#00ff9d",weight:3,opacity:.95,dashArray:"8 5"}).addTo(shapeLayer);
  if(points.length>=3)L.polygon(points,{color:"#00ff9d",weight:3,fillColor:"#22c55e",fillOpacity:.2}).addTo(shapeLayer);
  const m=areaM2(points), raiDecimal=m/1600;
@@ -259,59 +286,64 @@ render();
 """
 
 
-# Compact music area: tap the menu to reveal the available tracks.
-if AUDIO_FILES:
+# ==========================================================
+# แบ่งหัวข้อเป็นแท็บ กดเข้าไปดูแต่ละส่วนได้โดยไม่ต้องเลื่อนยาว
+# ==========================================================
+tab_map, tab_music, tab_rates, tab_help = st.tabs([
+    "🗺️ แผนที่และปักหมุด",
+    "🎵 เครื่องเล่นเพลง",
+    "💰 ค่าบริการ",
+    "📖 วิธีใช้งาน"
+])
+
+with tab_map:
+    st.markdown("### 🛰️ แผนที่ดาวเทียม")
+    st.caption("ปักหมุดได้ตามมุมแปลง และลากหมุดสีแดงเพื่อเก็บรายละเอียดตำแหน่งได้ทันที")
+    components.html(html, height=760, scrolling=True)
+
+with tab_music:
+    st.subheader("🎵 เครื่องเล่นเพลง")
+    if AUDIO_FILES:
+        chosen_song = st.selectbox(
+            "เลือกรายชื่อเพลง",
+            AUDIO_FILES,
+            format_func=lambda name: os.path.splitext(name)[0],
+            key="mon101_song_choice",
+        )
+        song_path = os.path.join(APP_DIR, chosen_song)
+        mime = {
+            ".mp3": "audio/mpeg",
+            ".wav": "audio/wav",
+            ".m4a": "audio/mp4",
+            ".ogg": "audio/ogg",
+            ".aac": "audio/aac",
+            ".flac": "audio/flac",
+        }.get(os.path.splitext(chosen_song)[1].lower(), "audio/mpeg")
+        st.audio(song_path, format=mime)
+        with st.expander("📂 รายชื่อเพลงทั้งหมด"):
+            for index, filename in enumerate(AUDIO_FILES, start=1):
+                st.write(f"{index}. {os.path.splitext(filename)[0]}")
+    else:
+        st.info("วางไฟล์เพลง .mp3 / .wav / .m4a / .ogg ไว้ในโฟลเดอร์เดียวกับ app.py แล้วเพลงจะแสดงที่นี่")
+
+with tab_rates:
+    st.subheader("💰 อัตราค่าบริการ")
+    a, b, c = st.columns(3)
+    a.metric("ไถ", "250 บาท/ไร่")
+    b.metric("พรวน/ปั่นดิน", "350 บาท/ไร่")
+    c.metric("ไถ + พรวน", "600 บาท/ไร่")
+    st.caption("ค่าบริการคำนวณจากพื้นที่ไร่แบบทศนิยมที่วัดได้")
+
+with tab_help:
+    st.subheader("📖 วิธีใช้งาน")
     st.markdown("""
-    <style>
-    div[data-testid="stExpander"] {
-      border:1px solid #167eaa !important;border-radius:15px !important;
-      background:linear-gradient(135deg,#071326,#111c35) !important;
-      box-shadow:0 0 16px #00cfff20;
-    }
-    div[data-testid="stAudio"] {width:100%;}
-    </style>
-    """, unsafe_allow_html=True)
-    music_col, logo_col = st.columns([5, 1], vertical_alignment="center")
-    with music_col:
-        with st.expander("🎵 เปิดเมนูเพลง — แตะเพื่อดูรายชื่อเพลง", expanded=False):
-            chosen_song = st.selectbox(
-                "เลือกรายชื่อเพลง",
-                AUDIO_FILES,
-                format_func=lambda name: os.path.splitext(name)[0],
-                key="mon101_song_choice",
-            )
-            song_path = os.path.join(APP_DIR, chosen_song)
-            mime = {
-                ".mp3": "audio/mpeg", ".wav": "audio/wav",
-                ".m4a": "audio/mp4", ".ogg": "audio/ogg",
-                ".aac": "audio/aac", ".flac": "audio/flac",
-            }.get(os.path.splitext(chosen_song)[1].lower(), "audio/mpeg")
-            st.audio(song_path, format=mime)
-    with logo_col:
-        if os.path.isfile(LOGO_PATH):
-            st.image(LOGO_PATH, use_container_width=True)
-else:
-    st.caption("🎵 เพิ่มไฟล์เพลง .mp3 / .wav / .m4a / .ogg ไว้ในโฟลเดอร์เดียวกับ app.py แล้วเมนูเพลงจะแสดงที่นี่")
+    1. กด **GPS** เพื่อไปยังตำแหน่งปัจจุบัน และอนุญาตให้เข้าถึงตำแหน่ง
+    2. เลื่อนหรือซูมภาพดาวเทียมให้มุมแปลงอยู่ตรงกากบาทสีแดง
+    3. กด **ปักหมุด** เพื่อบันทึกมุมแปลง ทำซ้ำให้ครบทุกมุม (อย่างน้อย 3 จุด)
+    4. หากหมุดคลาดเคลื่อน ให้แตะค้างที่หมุดแล้วลากไปยังตำแหน่งที่ถูกต้อง
+    5. พื้นที่และค่าบริการจะคำนวณใหม่อัตโนมัติเมื่อขยับหมุด
+    6. ใช้ **ลบล่าสุด** เพื่อลบหมุดจุดสุดท้าย หรือ **เริ่มใหม่** เพื่อล้างจุดทั้งหมด
+    """)
+    st.warning("GPS ต้องเปิดผ่าน HTTPS และอนุญาตตำแหน่ง ค่าพื้นที่เป็นค่าประมาณจากพิกัด ควรตรวจสอบภาคสนามก่อนใช้คิดค่าบริการจริง")
 
-# Keep enough height for map + calculation panel on mobile/desktop.
-components.html(html, height=820, scrolling=True)
-
-st.divider()
-st.subheader("🎵 เครื่องเล่นเพลง")
-if AUDIO_FILES:
-    for filename in AUDIO_FILES:
-        st.write("🎵 " + filename)
-        file_path = os.path.join(APP_DIR, filename)
-        audio_format = "audio/mpeg" if filename.lower().endswith(".mp3") else None
-        st.audio(file_path, format=audio_format)
-else:
-    st.caption("วางไฟล์ .mp3 / .wav / .m4a / .ogg ไว้โฟลเดอร์เดียวกับ app.py ได้")
-
-st.divider()
-st.subheader("💰 อัตราค่าบริการ")
-a, b, c = st.columns(3)
-a.metric("ไถ", "250 บาท/ไร่")
-b.metric("พรวน/ปั่นดิน", "350 บาท/ไร่")
-c.metric("ไถ + พรวน", "600 บาท/ไร่")
-
-st.caption("หมายเหตุ: GPS ใช้ตำแหน่งของอุปกรณ์ที่เปิดแอปเท่านั้น ต้องอนุญาตตำแหน่งและเปิดเว็บผ่าน HTTPS; ค่าพื้นที่เป็นค่าประมาณจากพิกัดที่ปัก ควรตรวจสอบกับการวัดภาคสนามก่อนใช้คิดค่าบริการจริง")
+st.caption("MON101 • GALAXY SATELLITE FIELD SYSTEM")
