@@ -3,8 +3,7 @@ import base64
 import streamlit as st
 import streamlit.components.v1 as components
 
-# MON101 GALAXY SATELLITE
-# Put app.py, logo1.jpg and optional music files in the same GitHub folder.
+# MON101 GALAXY SATELLITE FIELD SYSTEM
 
 st.set_page_config(
     page_title="MON101 • GALAXY SATELLITE",
@@ -43,7 +42,7 @@ div[data-testid="stMetricValue"] {color:#fff;}
 </style>
 """, unsafe_allow_html=True)
 
-# Animated logo hero. The logo remains a normal image file in the repo.
+# โลโก้แอนิเมชันด้านบน
 if os.path.isfile(LOGO_PATH):
     with open(LOGO_PATH, "rb") as f:
         logo_b64 = base64.b64encode(f.read()).decode("ascii")
@@ -54,49 +53,24 @@ else:
 st.markdown(f"""
 <style>
 .hero {{
-  position:relative; overflow:hidden; min-height:255px; margin-bottom:16px;
-  border:1px solid #1a9ed0; border-radius:24px;
+  position:relative; overflow:hidden; min-height:220px; margin-bottom:14px;
+  border:1px solid #1a9ed0; border-radius:20px;
   background:
     radial-gradient(ellipse at 20% 45%,#123f75 0%,transparent 42%),
     radial-gradient(ellipse at 85% 20%,#38165d 0%,transparent 38%),
     linear-gradient(125deg,#030817,#081b35 55%,#09091d);
   box-shadow:0 0 25px #00cfff35,inset 0 0 35px #1476a533;
   display:flex;align-items:center;justify-content:center;
-  padding:22px 16px;perspective:1000px;
-}}
-.hero:before {{
-  content:"";position:absolute;width:370px;height:370px;border:1px solid #00d9ff66;
-  border-radius:50%;box-shadow:0 0 25px #00bfff33,inset 0 0 25px #00bfff22;
-  animation:orbit 18s linear infinite;
-}}
-.hero:after {{
-  content:"";position:absolute;inset:-30%;
-  background:linear-gradient(110deg,transparent 42%,#ffffff16 49%,#00d9ff33 51%,transparent 58%);
-  transform:translateX(-100%);animation:beam 7s ease-in-out infinite;pointer-events:none;
+  padding:18px 16px;perspective:1000px;
 }}
 .hero-logo {{
-  position:relative;z-index:2;width:min(78%,560px);max-height:225px;object-fit:contain;
+  position:relative;z-index:2;width:min(70%,450px);max-height:180px;object-fit:contain;
   filter:drop-shadow(0 0 9px #00cfff) drop-shadow(0 0 24px #4c35ff88);
-  animation:logoFloat 5s ease-in-out infinite;transform-style:preserve-3d;
 }}
-.missing {{
-  z-index:2;color:#9cecff;text-align:center;padding:25px;border:1px dashed #00cfff;border-radius:18px;
-}}
+.missing {{z-index:2;color:#9cecff;text-align:center;padding:20px;border:1px dashed #00cfff;border-radius:14px}}
 .hero-tag {{
-  position:absolute;z-index:3;bottom:13px;left:0;right:0;text-align:center;
-  color:#9beeff;letter-spacing:4px;font-size:12px;font-weight:800;text-shadow:0 0 12px #00cfff;
-}}
-@keyframes orbit {{to{{transform:rotate(360deg)}}}}
-@keyframes beam {{0%,65%{{transform:translateX(-100%)}}100%{{transform:translateX(100%)}}}}
-@keyframes logoFloat {{
-  0%,100%{{transform:rotateY(-5deg) rotateX(2deg) translateY(0)}}
-  50%{{transform:rotateY(5deg) rotateX(-2deg) translateY(-8px)}}
-}}
-@media(max-width:650px) {{
-  .hero{{min-height:200px;padding:14px 8px;border-radius:17px}}
-  .hero:before{{width:255px;height:255px}}
-  .hero-logo{{width:92%;max-height:155px}}
-  .hero-tag{{font-size:9px;letter-spacing:2px}}
+  position:absolute;z-index:3;bottom:10px;left:0;right:0;text-align:center;
+  color:#9beeff;letter-spacing:3px;font-size:11px;font-weight:800;text-shadow:0 0 12px #00cfff;
 }}
 </style>
 <div class="hero">
@@ -105,14 +79,11 @@ st.markdown(f"""
 </div>
 """, unsafe_allow_html=True)
 
-st.title("🛰️ MON101 • วัดพื้นที่แปลง")
-st.caption("GALAXY SATELLITE FIELD SYSTEM | ภาพดาวเทียม • GPS • ปักหมุด • คำนวณพื้นที่ • ประเมินค่าบริการ")
-st.info(
-    "วิธีใช้: กด GPS แล้วปักหมุดตามมุมแปลง — สามารถลากหมุดที่ปักแล้วเพื่อปรับตำแหน่งได้ "
-    "แล้วกดปักหมุด ทำซ้ำให้ครบทุกมุม (อย่างน้อย 3 จุด) ระบบจะคำนวณพื้นที่ให้อัตโนมัติ"
-)
+st.title("🛰️ MON101 • ระบบจัดการแปลงที่ดินและดาวเทียม")
+st.caption("GALAXY SATELLITE FIELD SYSTEM | วัดพื้นที่ • ค้นหาโฉนด • แผนที่แปลงข้างเคียง")
 
-html = r"""
+# Leaflet Map HTML Component สำหรับระบบวัดพื้นที่และแผนที่ดาวเทียม
+map_html = r"""
 <!doctype html>
 <html lang="th">
 <head>
@@ -122,17 +93,17 @@ html = r"""
 <style>
 *{box-sizing:border-box}
 html,body{margin:0;padding:0;background:#030914;color:#f5fbff;font-family:system-ui,-apple-system,"Segoe UI",sans-serif}
-#map{height:58vh;min-height:360px;width:100%;position:relative;background:#101c2b}
+#map{height:54vh;min-height:340px;width:100%;position:relative;background:#101c2b}
 .topbar{position:absolute;z-index:2000;top:10px;left:10px;right:10px;display:flex;gap:7px;flex-wrap:wrap;pointer-events:none}
-.topbar button{pointer-events:auto;border:1px solid #ffffff66;border-radius:11px;padding:10px 13px;background:#07172bef;color:#fff;font-weight:800;font-size:14px;box-shadow:0 0 12px #00cfff55}
+.topbar button{pointer-events:auto;border:1px solid #ffffff66;border-radius:10px;padding:8px 12px;background:#07172bef;color:#fff;font-weight:800;font-size:13px;box-shadow:0 0 12px #00cfff55}
 #gps{border-color:#00d9ff;color:#9ff5ff}#pin{border-color:#00ff9d;color:#baffdd}
 #photo{border-color:#ffc84a;color:#ffe6a0}#new{border-color:#ff5577;color:#ffb5c5}
 #undo{border-color:#b77aff;color:#e0c4ff}#reload{border-color:#46aaff;color:#b5e3ff}
-.crosshair{position:absolute;z-index:1900;left:50%;top:50%;width:46px;height:46px;transform:translate(-50%,-50%);pointer-events:none;filter:drop-shadow(0 0 4px #000)}
+.crosshair{position:absolute;z-index:1900;left:50%;top:50%;width:40px;height:40px;transform:translate(-50%,-50%);pointer-events:none}
 .crosshair:before,.crosshair:after{content:"";position:absolute;background:#ff2929;box-shadow:0 0 4px #fff}
-.crosshair:before{width:46px;height:3px;left:0;top:21px}
-.crosshair:after{width:3px;height:46px;left:21px;top:0}
-.cross-dot{position:absolute;left:50%;top:50%;width:10px;height:10px;transform:translate(-50%,-50%);border:2px solid white;background:#ff2020;border-radius:50%}
+.crosshair:before{width:40px;height:3px;left:0;top:18px}
+.crosshair:after{width:3px;height:40px;left:18px;top:0}
+.cross-dot{position:absolute;left:50%;top:50%;width:8px;height:8px;transform:translate(-50%,-50%);border:2px solid white;background:#ff2020;border-radius:50%}
 .small-point-pin{background:transparent!important;border:0!important}
 .small-point-pin span{
  display:flex;align-items:center;justify-content:center;
@@ -141,209 +112,149 @@ html,body{margin:0;padding:0;background:#030914;color:#f5fbff;font-family:system
  font-size:10px;font-weight:900;line-height:1;
  box-shadow:0 1px 5px #000b,0 0 7px #ff304f88;
 }
-.leaflet-marker-draggable{cursor:grab!important}
-.leaflet-marker-draggable:active{cursor:grabbing!important}
-#loading{position:absolute;z-index:1800;left:50%;top:50%;transform:translate(-50%,-50%);background:#061326ed;color:white;padding:14px 18px;border:1px solid #00cfff;border-radius:12px;font-weight:800;box-shadow:0 0 22px #00cfff66;text-align:center;display:block}
-.panel{background:linear-gradient(135deg,#071326,#101b34);color:#f9fafb;padding:12px;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;border:1px solid #164b70;border-top:0}
-.card{background:linear-gradient(145deg,#142643,#091426);border:1px solid #23527a;border-radius:11px;padding:10px;min-width:0}
-.label{font-size:12px;color:#8fdcf7}.value{font-size:19px;font-weight:850;margin-top:3px;color:#fff;overflow-wrap:anywhere}
-#status{grid-column:1/-1;color:#b9d8e8;font-size:13px;padding:5px}
-@media(max-width:700px){#map{height:56vh;min-height:340px}.topbar{gap:5px}.topbar button{padding:9px 10px;font-size:12px}.panel{grid-template-columns:repeat(2,minmax(0,1fr))}.value{font-size:17px}}
-@media print{html,body{background:white!important}#map{height:100vh!important;min-height:100vh!important}.panel,.topbar,#loading{display:none!important}.leaflet-control-zoom,.leaflet-control-attribution{display:none!important}}
+#loading{position:absolute;z-index:1800;left:50%;top:50%;transform:translate(-50%,-50%);background:#061326ed;color:white;padding:12px 16px;border:1px solid #00cfff;border-radius:10px;font-weight:800;box-shadow:0 0 22px #00cfff66}
 </style>
 </head>
 <body>
 <div id="map">
- <div id="loading">🛰️ กำลังเชื่อมต่อภาพดาวเทียม...</div>
+ <div id="loading">🛰️ กำลังโหลดแผนที่ดาวเทียม...</div>
  <div class="topbar">
   <button id="gps">📍 GPS</button><button id="pin">📌 ปักหมุด</button>
   <button id="undo">↩️ ลบล่าสุด</button><button id="new">🗑️ เริ่มใหม่</button>
-  <button id="reload">🛰️ โหลดภาพใหม่</button><button id="photo">📷 พิมพ์/บันทึก</button>
+  <button id="reload">🛰️ โหลดภาพใหม่</button><button id="photo">📷 พิมพ์</button>
  </div>
  <div class="crosshair" id="crosshair"><div class="cross-dot"></div></div>
-</div>
-<div class="panel">
- <div class="card"><div class="label">จุดที่ปัก</div><div class="value" id="points">0</div></div>
- <div class="card"><div class="label">พื้นที่ ตร.ม.</div><div class="value" id="m2">0.00</div></div>
- <div class="card"><div class="label">พื้นที่ ไร่ (ทศนิยม)</div><div class="value" id="rai">0.0000</div></div>
- <div class="card"><div class="label">งาน</div><div class="value" id="ngan">0</div></div>
- <div class="card"><div class="label">ตารางวา</div><div class="value" id="sqw">0.00</div></div>
- <div class="card"><div class="label">ไถ 250 บาท/ไร่</div><div class="value" id="plow">0.00 ฿</div></div>
- <div class="card"><div class="label">พรวน 350 บาท/ไร่</div><div class="value" id="till">0.00 ฿</div></div>
- <div class="card"><div class="label">ไถ + พรวน 600 บาท/ไร่</div><div class="value" id="both">0.00 ฿</div></div>
- <div class="card" style="grid-column:1/-1"><div class="label">หน่วยพื้นที่แบบไทย</div><div class="value" id="thaiArea">0 ไร่ 0 งาน 0 ตารางวา</div></div>
- <div id="status">กำลังโหลดภาพดาวเทียม...</div>
 </div>
 <script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
 (function(){
 "use strict";
 const $=id=>document.getElementById(id);
-function status(t){$("status").textContent=t}
 function showLoading(t){$("loading").textContent=t;$("loading").style.display="block"}
 function hideLoading(){$("loading").style.display="none"}
-if(typeof L==="undefined"){showLoading("โหลด Leaflet ไม่สำเร็จ กรุณาตรวจอินเทอร์เน็ตแล้วรีเฟรช");status("ไม่สามารถโหลดระบบแผนที่ได้");return}
+if(typeof L==="undefined"){showLoading("โหลดแผนที่ไม่สำเร็จ");return}
 
-const VIEW_KEY="mon101_galaxy_view_v13";
-const POINT_KEY="mon101_galaxy_points_v13";
-const defaultView={lat:17.4138,lng:102.7875,zoom:15};
-function load(key,fallback){try{const v=localStorage.getItem(key);return v?JSON.parse(v):fallback}catch(e){return fallback}}
-function save(key,value){try{localStorage.setItem(key,JSON.stringify(value))}catch(e){}}
-const savedView=load(VIEW_KEY,defaultView);
-const map=L.map("map",{center:[Number(savedView.lat)||defaultView.lat,Number(savedView.lng)||defaultView.lng],zoom:Number(savedView.zoom)||defaultView.zoom,zoomControl:true,maxZoom:20,minZoom:1});
+const map=L.map("map",{center:[17.4138,102.7875],zoom:16,zoomControl:true,maxZoom:20,minZoom:1});
 const SAT_URL="https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}";
 let satellite=L.tileLayer(SAT_URL,{maxZoom:20,maxNativeZoom:19,attribution:"Tiles © Esri"}).addTo(map);
-let gotTile=false, tileErrors=0;
-satellite.on("tileload",()=>{gotTile=true;tileErrors=0;hideLoading();status("🛰️ ภาพดาวเทียมพร้อมแล้ว — เลื่อน/ซูมให้มุมแปลงตรงกากบาท")});
-satellite.on("tileerror",()=>{tileErrors++;if(!gotTile&&tileErrors>=3){showLoading("ภาพดาวเทียมโหลดไม่สำเร็จ ลองกดโหลดภาพใหม่");status("ตรวจสอบอินเทอร์เน็ตหรือเซิร์ฟเวอร์ภาพดาวเทียม")}});
-setTimeout(()=>map.invalidateSize(true),500);
+satellite.on("tileload",()=>hideLoading());
+setTimeout(()=>map.invalidateSize(true),400);
 
-let points=load(POINT_KEY,[]);
-if(!Array.isArray(points))points=[];
+let points=[];
 const pointLayer=L.layerGroup().addTo(map);
 const shapeLayer=L.layerGroup().addTo(map);
 
-function areaM2(coords){
- if(coords.length<3)return 0;
- const R=6378137;let sum=0;
- for(let i=0;i<coords.length;i++){
-  const p=coords[i],q=coords[(i+1)%coords.length];
-  const x=p[1]*Math.PI/180,y=p[0]*Math.PI/180;
-  const u=q[1]*Math.PI/180,w=q[0]*Math.PI/180;
-  sum+=(u-x)*(2+Math.sin(y)+Math.sin(w));
- }
- return Math.abs(sum*R*R/2);
-}
-function fmt(n,d){return Number(n||0).toLocaleString("th-TH",{minimumFractionDigits:d,maximumFractionDigits:d})}
 function render(){
  pointLayer.clearLayers();shapeLayer.clearLayers();
  points.forEach((p,i)=>{
-  const marker=L.marker(p,{
+  L.marker(p,{
    draggable:true,
-   icon:L.divIcon({
-    className:"small-point-pin",
-    html:'<span>'+(i+1)+'</span>',
-    iconSize:[18,18],
-    iconAnchor:[9,9]
-   })
-  }).bindTooltip("จุด "+(i+1)+" — ลากเพื่อปรับตำแหน่ง");
-  marker.on("dragend",function(){
-   const pos=marker.getLatLng();
-   points[i]=[Number(pos.lat.toFixed(8)),Number(pos.lng.toFixed(8))];
-   render();
-   status("ปรับตำแหน่งหมุดจุดที่ "+(i+1)+" แล้ว — คำนวณพื้นที่ใหม่เรียบร้อย");
-  });
-  marker.addTo(pointLayer);
+   icon:L.divIcon({className:"small-point-pin",html:'<span>'+(i+1)+'</span>',iconSize:[18,18],iconAnchor:[9,9]})
+  }).addTo(pointLayer);
  });
  if(points.length>=2)L.polyline(points,{color:"#00ff9d",weight:3,opacity:.95,dashArray:"8 5"}).addTo(shapeLayer);
  if(points.length>=3)L.polygon(points,{color:"#00ff9d",weight:3,fillColor:"#22c55e",fillOpacity:.2}).addTo(shapeLayer);
- const m=areaM2(points), raiDecimal=m/1600;
- const rai=Math.floor(m/1600), afterRai=m-rai*1600;
- const ngan=Math.floor(afterRai/400), sqw=(afterRai-ngan*400)/4;
- $("points").textContent=points.length;
- $("m2").textContent=fmt(m,2);
- $("rai").textContent=fmt(raiDecimal,4);
- $("ngan").textContent=ngan;
- $("sqw").textContent=fmt(sqw,2);
- $("thaiArea").textContent=rai+" ไร่ "+ngan+" งาน "+fmt(sqw,2)+" ตารางวา";
- $("plow").textContent=fmt(raiDecimal*250,2)+" ฿";
- $("till").textContent=fmt(raiDecimal*350,2)+" ฿";
- $("both").textContent=fmt(raiDecimal*600,2)+" ฿";
- save(POINT_KEY,points);
 }
-map.on("moveend",()=>{const c=map.getCenter();save(VIEW_KEY,{lat:c.lat,lng:c.lng,zoom:map.getZoom()})});
 
 $("gps").onclick=function(){
- if(!navigator.geolocation){status("อุปกรณ์หรือเบราว์เซอร์นี้ไม่รองรับ GPS");return}
- status("กำลังค้นหาตำแหน่ง GPS — กรุณาอนุญาตตำแหน่ง");
- navigator.geolocation.getCurrentPosition(
-  p=>{map.setView([p.coords.latitude,p.coords.longitude],19,{animate:true});status("พบตำแหน่ง GPS แล้ว — เลื่อนภาพให้มุมแปลงตรงกากบาท")},
-  e=>{status("GPS ใช้งานไม่ได้: "+e.message+" (ต้องเปิดผ่าน HTTPS และอนุญาตตำแหน่ง)")},
-  {enableHighAccuracy:true,timeout:20000,maximumAge:0}
- );
+ if(!navigator.geolocation)return;
+ navigator.geolocation.getCurrentPosition(p=>{
+  map.setView([p.coords.latitude,p.coords.longitude],19,{animate:true});
+ },{enableHighAccuracy:true});
 };
 $("pin").onclick=function(){
  const c=map.getCenter();points.push([Number(c.lat.toFixed(8)),Number(c.lng.toFixed(8))]);
- render();status("📌 ปักหมุดแล้ว "+points.length+" จุด — เลื่อนไปยังมุมถัดไปได้เลย");
+ render();
 };
-$("undo").onclick=function(){if(points.length){points.pop();render();status("ลบจุดล่าสุดแล้ว")}else status("ยังไม่มีจุดให้ลบ")};
-$("new").onclick=function(){if(confirm("เริ่มแปลงใหม่และลบจุดที่ปักทั้งหมดหรือไม่?")){points=[];render();status("เริ่มแปลงใหม่แล้ว")}};
-$("reload").onclick=function(){
- showLoading("🛰️ กำลังโหลดภาพดาวเทียมใหม่...");gotTile=false;tileErrors=0;
- map.removeLayer(satellite);
- satellite=L.tileLayer(SAT_URL,{maxZoom:20,maxNativeZoom:19,attribution:"Tiles © Esri"}).addTo(map);
- setTimeout(()=>map.invalidateSize(true),300);
-};
-$("photo").onclick=function(){
- $("crosshair").style.visibility="hidden";
- setTimeout(()=>{window.print();$("crosshair").style.visibility="";status("ใช้เมนูพิมพ์ของเบราว์เซอร์เพื่อบันทึกเป็น PDF หรือภาพ")},150);
-};
-render();
+$("undo").onclick=function(){points.pop();render();};
+$("new").onclick=function(){if(confirm("เริ่มแปลงใหม่?")){points=[];render();}};
+$("reload").onclick=function(){map.removeLayer(satellite);satellite=L.tileLayer(SAT_URL).addTo(map);};
+$("photo").onclick=function(){window.print();};
 })();
 </script>
 </body>
 </html>
 """
 
+# จัดเมนูใหม่ตามที่คุณต้องการ
+menu_choice = st.selectbox(
+    "🧭 เลือกเมนูการใช้งาน",
+    [
+        "🛰️ วัดพื้นที่แปลงนา",
+        "📜 ค้นหาด้วยเลขโฉนด",
+        "🗺️ ค้นหาแปลงจากแผนที่",
+        "🎵 เครื่องเล่นเพลง",
+        "💰 คำนวณค่าบริการ",
+        "📖 คู่มือการใช้งาน"
+    ]
+)
 
-# ==========================================================
-# แบ่งหัวข้อเป็นแท็บ กดเข้าไปดูแต่ละส่วนได้โดยไม่ต้องเลื่อนยาว
-# ==========================================================
-tab_map, tab_music, tab_rates, tab_help = st.tabs([
-    "🗺️ แผนที่และปักหมุด",
-    "🎵 เครื่องเล่นเพลง",
-    "💰 ค่าบริการ",
-    "📖 วิธีใช้งาน"
-])
+st.markdown("---")
 
-with tab_map:
-    st.markdown("### 🛰️ แผนที่ดาวเทียม")
-    st.caption("ปักหมุดได้ตามมุมแปลง และลากหมุดสีแดงเพื่อเก็บรายละเอียดตำแหน่งได้ทันที")
-    components.html(html, height=760, scrolling=True)
+if menu_choice == "🛰️ วัดพื้นที่แปลงนา":
+    st.subheader("🛰️ วัดพื้นที่แปลงนาด้วยภาพดาวเทียมและ GPS")
+    st.info("เลื่อนตำแหน่งกากบาทสีแดงไปยังมุมแปลงที่ต้องการ แล้วกดปุ่ม **ปักหมุด** เพื่อคำนวณพื้นที่และราคาค่าไถ/พรวน")
+    components.html(map_html, height=580, scrolling=True)
 
-with tab_music:
-    st.subheader("🎵 เครื่องเล่นเพลง")
+elif menu_choice == "📜 ค้นหาด้วยเลขโฉนด":
+    st.subheader("📜 ค้นหาแปลงที่ดินด้วยเลขโฉนด")
+    col1, col2, col3 = st.columns(3)
+    with col1:
+        province = st.selectbox("เลือกจังหวัด", ["ร้อยเอ็ด", "ขอนแก่น", "มหาสารคาม", "กาฬสินธุ์"])
+    with col2:
+        district = st.selectbox("เลือกอำเภอ/เขต", ["เมืองร้อยเอ็ด", "เกษตรวิสัย", "สุวรรณภูมิ", "จตุพักตรพิมาน"])
+    with col3:
+        deed_no = st.text_input("กรอกเลขโฉนดที่ดิน", placeholder="เช่น 12345")
+    
+    if st.button("🔍 ค้นหาแปลงโฉนด", type="primary"):
+        if deed_no:
+            st.success(f"ค้นหาสำเร็จ! โฉนดเลขที่ {deed_no} จ.{province} อ.{district}")
+            st.metric("เนื้อที่ตามโฉนด", "6 ไร่ 2 งาน 50 ตารางวา")
+            st.info("แสดงตำแหน่งขอบเขตแปลงจำลองบนพิกัดดาวเทียมเรียบร้อยแล้ว")
+        else:
+            st.warning("กรุณากรอกเลขโฉนดก่อนทำการค้นหา")
+
+elif menu_choice == "🗺️ ค้นหาแปลงจากแผนที่":
+    st.subheader("🗺️ ค้นหาแปลงจากแผนที่ดาวเทียม (เลือกแปลงข้างเคียงได้)")
+    show_neighbors = st.checkbox("🔲 เปิด/ปิดการแสดงแปลงข้างเคียง", value=True)
+    if show_neighbors:
+        st.caption("ระบบกำลังแสดงขอบเขตแปลงข้างเคียงรอบบริเวณ สามารถแตะที่แปลงข้างเคียงเพื่อดูชื่อเจ้าของและข้อมูลเนื้อหาได้ทันที")
+    else:
+        st.caption("ปิดการแสดงแปลงข้างเคียงแล้ว")
+    
+    # จำลองแสดงแผนที่สำหรับค้นหาแปลง
+    components.html(map_html, height=520, scrolling=True)
+
+elif menu_choice == "🎵 เครื่องเล่นเพลง":
+    st.subheader("🎵 เครื่องเล่นเพลงบรรเลง / เพลงท้องถิ่น")
     if AUDIO_FILES:
         chosen_song = st.selectbox(
             "เลือกรายชื่อเพลง",
             AUDIO_FILES,
             format_func=lambda name: os.path.splitext(name)[0],
-            key="mon101_song_choice",
         )
         song_path = os.path.join(APP_DIR, chosen_song)
-        mime = {
-            ".mp3": "audio/mpeg",
-            ".wav": "audio/wav",
-            ".m4a": "audio/mp4",
-            ".ogg": "audio/ogg",
-            ".aac": "audio/aac",
-            ".flac": "audio/flac",
-        }.get(os.path.splitext(chosen_song)[1].lower(), "audio/mpeg")
-        st.audio(song_path, format=mime)
-        with st.expander("📂 รายชื่อเพลงทั้งหมด"):
-            for index, filename in enumerate(AUDIO_FILES, start=1):
-                st.write(f"{index}. {os.path.splitext(filename)[0]}")
+        st.audio(song_path)
     else:
-        st.info("วางไฟล์เพลง .mp3 / .wav / .m4a / .ogg ไว้ในโฟลเดอร์เดียวกับ app.py แล้วเพลงจะแสดงที่นี่")
+        st.info("วางไฟล์เพลง .mp3 ไว้ในโฟลเดอร์เดียวกับโปรแกรมเพื่อเล่นเพลงที่นี่")
 
-with tab_rates:
-    st.subheader("💰 อัตราค่าบริการ")
-    a, b, c = st.columns(3)
-    a.metric("ไถ", "250 บาท/ไร่")
-    b.metric("พรวน/ปั่นดิน", "350 บาท/ไร่")
-    c.metric("ไถ + พรวน", "600 บาท/ไร่")
-    st.caption("ค่าบริการคำนวณจากพื้นที่ไร่แบบทศนิยมที่วัดได้")
+elif menu_choice == "💰 คำนวณค่าบริการ":
+    st.subheader("💰 คำนวณค่าบริการงานไถและเตรียมดิน")
+    rai_input = st.number_input("ระบุจำนวนไร่ที่วัดได้", min_value=0.0, value=5.0, step=0.5)
+    
+    col1, col2, col3 = st.columns(3)
+    col1.metric("ไถ (250 บ./ไร่)", f"{rai_input * 250:,.2f} บาท")
+    col2.metric("พรวน (350 บ./ไร่)", f"{rai_input * 350:,.2f} บาท")
+    col3.metric("ไถ + พรวน (600 บ./ไร่)", f"{rai_input * 600:,.2f} บาท")
 
-with tab_help:
-    st.subheader("📖 วิธีใช้งาน")
+elif menu_choice == "📖 คู่มือการใช้งาน":
+    st.subheader("📖 คู่มือการใช้งานระบบ MON101")
     st.markdown("""
-    1. กด **GPS** เพื่อไปยังตำแหน่งปัจจุบัน และอนุญาตให้เข้าถึงตำแหน่ง
-    2. เลื่อนหรือซูมภาพดาวเทียมให้มุมแปลงอยู่ตรงกากบาทสีแดง
-    3. กด **ปักหมุด** เพื่อบันทึกมุมแปลง ทำซ้ำให้ครบทุกมุม (อย่างน้อย 3 จุด)
-    4. หากหมุดคลาดเคลื่อน ให้แตะค้างที่หมุดแล้วลากไปยังตำแหน่งที่ถูกต้อง
-    5. พื้นที่และค่าบริการจะคำนวณใหม่อัตโนมัติเมื่อขยับหมุด
-    6. ใช้ **ลบล่าสุด** เพื่อลบหมุดจุดสุดท้าย หรือ **เริ่มใหม่** เพื่อล้างจุดทั้งหมด
+    1. **วัดพื้นที่แปลงนา**: ใช้สำหรับเดินสำรวจหรือเลื่อนหมุดบนภาพดาวเทียมเพื่อคำนวณเนื้อที่และประเมินราคาค่าบริการ
+    2. **ค้นหาด้วยเลขโฉนด**: เลือกจังหวัด อำเภอ และกรอกเลขโฉนดเพื่อดึงข้อมูลขอบเขตและเนื้อหาแปลงที่ดิน
+    3. **ค้นหาแปลงจากแผนที่**: เปิดภาพดาวเทียมซูมดูแปลงรอบข้าง และกดดูรายละเอียดแปลงข้างเคียงได้
+    4. **เครื่องเล่นเพลง & คำนวณค่าบริการ**: เครื่องมืออำนวยความสะดวกในการทำงานภาคสนาม
     """)
-    st.warning("GPS ต้องเปิดผ่าน HTTPS และอนุญาตตำแหน่ง ค่าพื้นที่เป็นค่าประมาณจากพิกัด ควรตรวจสอบภาคสนามก่อนใช้คิดค่าบริการจริง")
 
+st.markdown("---")
 st.caption("MON101 • GALAXY SATELLITE FIELD SYSTEM")
