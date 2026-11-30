@@ -1,317 +1,1266 @@
-import os
-import base64
+ได้เลยครับ ผมจัดโค้ดใหม่ให้เป็นฉบับเต็ม โดยใช้ชื่อไฟล์เดิม Ta_app.py และออกแบบตามที่เราตกลงกันทั้งหมดครับ
+เวอร์ชันนี้มี 6 เมนู แยกการทำงานชัดเจน เน้นแผนที่ดาวเทียม การปักหมุดแก้ไขตำแหน่ง และหน้าสำหรับให้ลูกค้าดูเส้นแบ่งแปลงครับ
+1. โค้ดหลัก Ta_app.py
+ให้ลบโค้ดเก่าใน Ta_app.py แล้ววางโค้ดชุดนี้แทนทั้งหมดครับ
+# ============================================================
+# MON101 GALAXY LAND APP
+# Satellite Map | Land Measurement | Music Player
+# ============================================================
+
 import streamlit as st
 import streamlit.components.v1 as components
+import folium
+from folium.plugins import Draw, Fullscreen, MousePosition
+from streamlit_folium import st_folium
 
-# MON101 GALAXY SATELLITE
-# Put app.py, logo1.jpg and optional music files in the same GitHub folder.
+from pathlib import Path
+from datetime import datetime
+import json
+import base64
+import mimetypes
+import math
+import html
+
+from pyproj import Geod
+
+
+# ============================================================
+# 1. CONFIGURATION
+# ============================================================
+
+APP_DIR = Path(__file__).resolve().parent
+
+LOGO_FILE = APP_DIR / "logo1.jpg"
+PARCEL_FILE = APP_DIR / "parcels.geojson"
+
+GEOD = Geod(ellps="WGS84")
 
 st.set_page_config(
-    page_title="MON101 • GALAXY SATELLITE",
+    page_title="MON101 GALAXY",
     page_icon="🛰️",
     layout="wide",
-    initial_sidebar_state="collapsed",
+    initial_sidebar_state="collapsed"
 )
 
-APP_DIR = os.path.dirname(os.path.abspath(__file__))
-LOGO_PATH = os.path.join(APP_DIR, "logo1.jpg")
-AUDIO_EXTS = (".mp3", ".wav", ".m4a", ".ogg", ".aac", ".flac")
-AUDIO_FILES = sorted(
-    f for f in os.listdir(APP_DIR)
-    if f.lower().endswith(AUDIO_EXTS)
-    and os.path.isfile(os.path.join(APP_DIR, f))
-)
+
+# ============================================================
+# 2. SESSION STATE
+# ============================================================
+
+if "menu" not in st.session_state:
+    st.session_state.menu = "หน้าหลัก"
+
+if "drawings" not in st.session_state:
+    st.session_state.drawings = []
+
+if "map_center" not in st.session_state:
+    st.session_state.map_center = [13.7563, 100.5018]
+
+if "map_zoom" not in st.session_state:
+    st.session_state.map_zoom = 17
+
+if "selected_song" not in st.session_state:
+    st.session_state.selected_song = 0
+
+
+# ============================================================
+# 3. DESIGN
+# ============================================================
 
 st.markdown("""
 <style>
+
+@import url('https://fonts.googleapis.com/css2?family=Prompt:wght@300;400;500;600;700;800&display=swap');
+
+html, body, [class*="css"] {
+    font-family: 'Prompt', sans-serif;
+}
+
 .stApp {
-  background: radial-gradient(ellipse at 50% 0%, #102b55 0%, #071225 42%, #030711 100%);
-  color: #f4f8ff;
+    background:
+        radial-gradient(circle at 20% 10%, #102d55 0%, transparent 35%),
+        radial-gradient(circle at 90% 80%, #25104b 0%, transparent 35%),
+        #050914;
+    color: white;
 }
-[data-testid="stHeader"], [data-testid="stToolbar"], [data-testid="stDecoration"],
-[data-testid="stStatusWidget"], #MainMenu, footer {display:none !important; visibility:hidden !important;}
-header {height:0 !important; min-height:0 !important;}
-.block-container {padding-top: .35rem; padding-bottom: 1rem; max-width: 1500px;}
-h1,h2,h3 {color:#eaf8ff;}
-div[data-testid="stMetric"] {
-  background:linear-gradient(145deg,#101f3b,#081323);
-  border:1px solid #17618b;border-radius:14px;padding:12px 14px;
-  box-shadow:0 0 16px #00cfff18;
+
+header[data-testid="stHeader"] {
+    background: transparent;
 }
-div[data-testid="stMetricLabel"] {color:#9edcf4;}
-div[data-testid="stMetricValue"] {color:#fff;}
+
+footer {
+    visibility: hidden;
+}
+
+#MainMenu {
+    visibility: hidden;
+}
+
+.block-container {
+    padding-top: 1rem;
+    padding-bottom: 1rem;
+    max-width: 1500px;
+}
+
+h1, h2, h3 {
+    color: #eaf7ff;
+}
+
+.galaxy-title {
+    text-align: center;
+    font-size: clamp(25px, 5vw, 48px);
+    font-weight: 800;
+    letter-spacing: 3px;
+    background: linear-gradient(
+        90deg,
+        #00eaff,
+        #ffffff,
+        #b56cff,
+        #ffd700
+    );
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    text-shadow: 0 0 20px #00bfff66;
+}
+
+.galaxy-subtitle {
+    text-align: center;
+    color: #9bc9e9;
+    letter-spacing: 3px;
+    font-size: 12px;
+}
+
+.card {
+    background: linear-gradient(
+        145deg,
+        rgba(15, 35, 65, .95),
+        rgba(10, 12, 30, .95)
+    );
+    border: 1px solid #1d8dce;
+    border-radius: 16px;
+    padding: 18px;
+    box-shadow: 0 0 18px #007bff22;
+    margin-bottom: 12px;
+}
+
+.menu-card {
+    background: linear-gradient(135deg, #102d50, #11132c);
+    border: 1px solid #168bca;
+    border-radius: 15px;
+    padding: 15px;
+    text-align: center;
+    min-height: 90px;
+}
+
+.menu-card b {
+    color: #62eaff;
+    font-size: 16px;
+}
+
+.small-note {
+    color: #9bbbd2;
+    font-size: 12px;
+}
+
+div.stButton > button {
+    background: linear-gradient(90deg, #006dba, #6534a5);
+    color: white;
+    border: 1px solid #39d9ff;
+    border-radius: 12px;
+    font-weight: 600;
+    min-height: 42px;
+    width: 100%;
+}
+
+div.stButton > button:hover {
+    border-color: #ffffff;
+    box-shadow: 0 0 15px #00d9ff;
+    color: white;
+}
+
+[data-testid="stMetric"] {
+    background: #101d34;
+    border: 1px solid #147fba;
+    border-radius: 12px;
+    padding: 12px;
+}
+
+[data-testid="stMetricValue"] {
+    color: #4deaff;
+}
+
 </style>
 """, unsafe_allow_html=True)
 
-# Animated logo hero. The logo remains a normal image file in the repo.
-if os.path.isfile(LOGO_PATH):
-    with open(LOGO_PATH, "rb") as f:
-        logo_b64 = base64.b64encode(f.read()).decode("ascii")
-    logo_html = f'<img class="hero-logo" src="data:image/jpeg;base64,{logo_b64}" alt="MON101">'
-else:
-    logo_html = '<div class="missing">ไม่พบ logo1.jpg — กรุณาวางไฟล์ไว้ข้าง app.py</div>'
 
-st.markdown(f"""
-<style>
-.hero {{
-  position:relative; overflow:hidden; min-height:255px; margin-bottom:16px;
-  border:1px solid #1a9ed0; border-radius:24px;
-  background:
-    radial-gradient(ellipse at 20% 45%,#123f75 0%,transparent 42%),
-    radial-gradient(ellipse at 85% 20%,#38165d 0%,transparent 38%),
-    linear-gradient(125deg,#030817,#081b35 55%,#09091d);
-  box-shadow:0 0 25px #00cfff35,inset 0 0 35px #1476a533;
-  display:flex;align-items:center;justify-content:center;
-  padding:22px 16px;perspective:1000px;
-}}
-.hero:before {{
-  content:"";position:absolute;width:370px;height:370px;border:1px solid #00d9ff66;
-  border-radius:50%;box-shadow:0 0 25px #00bfff33,inset 0 0 25px #00bfff22;
-  animation:orbit 18s linear infinite;
-}}
-.hero:after {{
-  content:"";position:absolute;inset:-30%;
-  background:linear-gradient(110deg,transparent 42%,#ffffff16 49%,#00d9ff33 51%,transparent 58%);
-  transform:translateX(-100%);animation:beam 7s ease-in-out infinite;pointer-events:none;
-}}
-.hero-logo {{
-  position:relative;z-index:2;width:min(78%,560px);max-height:225px;object-fit:contain;
-  filter:drop-shadow(0 0 9px #00cfff) drop-shadow(0 0 24px #4c35ff88);
-  animation:logoFloat 5s ease-in-out infinite;transform-style:preserve-3d;
-}}
-.missing {{
-  z-index:2;color:#9cecff;text-align:center;padding:25px;border:1px dashed #00cfff;border-radius:18px;
-}}
-.hero-tag {{
-  position:absolute;z-index:3;bottom:13px;left:0;right:0;text-align:center;
-  color:#9beeff;letter-spacing:4px;font-size:12px;font-weight:800;text-shadow:0 0 12px #00cfff;
-}}
-@keyframes orbit {{to{{transform:rotate(360deg)}}}}
-@keyframes beam {{0%,65%{{transform:translateX(-100%)}}100%{{transform:translateX(100%)}}}}
-@keyframes logoFloat {{
-  0%,100%{{transform:rotateY(-5deg) rotateX(2deg) translateY(0)}}
-  50%{{transform:rotateY(5deg) rotateX(-2deg) translateY(-8px)}}
-}}
-@media(max-width:650px) {{
-  .hero{{min-height:200px;padding:14px 8px;border-radius:17px}}
-  .hero:before{{width:255px;height:255px}}
-  .hero-logo{{width:92%;max-height:155px}}
-  .hero-tag{{font-size:9px;letter-spacing:2px}}
-}}
-</style>
-<div class="hero">
-  {logo_html}
-  <div class="hero-tag">MON101 • GALAXY SATELLITE • FIELD SYSTEM</div>
-</div>
-""", unsafe_allow_html=True)
+# ============================================================
+# 4. COMMON FUNCTIONS
+# ============================================================
 
-st.title("🛰️ MON101 • วัดพื้นที่แปลง")
-st.caption("GALAXY SATELLITE FIELD SYSTEM | ภาพดาวเทียม • GPS • ปักหมุด • คำนวณพื้นที่ • ประเมินค่าบริการ")
-st.info(
-    "วิธีใช้: กด GPS เพื่อไปยังตำแหน่งปัจจุบัน จากนั้นเลื่อน/ซูมภาพให้มุมแปลงอยู่ใต้กากบาท "
-    "แล้วกดปักหมุด ทำซ้ำให้ครบทุกมุม (อย่างน้อย 3 จุด) ระบบจะคำนวณพื้นที่ให้อัตโนมัติ"
+def header():
+    st.markdown(
+        '<div class="galaxy-title">MON101 GALAXY</div>',
+        unsafe_allow_html=True
+    )
+    st.markdown(
+        '<div class="galaxy-subtitle">'
+        'SATELLITE • LAND MEASUREMENT • GALAXY MUSIC'
+        '</div>',
+        unsafe_allow_html=True
+    )
+
+
+def change_menu(name):
+    st.session_state.menu = name
+
+
+def get_songs():
+    extensions = [
+        ".mp3", ".wav", ".ogg",
+        ".m4a", ".aac", ".flac"
+    ]
+
+    songs = []
+
+    for file in APP_DIR.iterdir():
+        if file.is_file() and file.suffix.lower() in extensions:
+            songs.append(file)
+
+    return sorted(songs, key=lambda x: x.name.lower())
+
+
+def read_logo():
+    if LOGO_FILE.exists():
+        mime = mimetypes.guess_type(str(LOGO_FILE))[0] or "image/jpeg"
+
+        data = base64.b64encode(
+            LOGO_FILE.read_bytes()
+        ).decode("utf-8")
+
+        return f"data:{mime};base64,{data}"
+
+    return None
+
+
+# ============================================================
+# 5. LOGO + MUSIC PLAYER
+# ============================================================
+
+def galaxy_player():
+
+    songs = get_songs()
+    logo = read_logo()
+
+    song_data = []
+
+    for song in songs:
+        mime = mimetypes.guess_type(str(song))[0] or "audio/mpeg"
+
+        encoded = base64.b64encode(
+            song.read_bytes()
+        ).decode("utf-8")
+
+        song_data.append({
+            "name": song.name,
+            "src": f"data:{mime};base64,{encoded}"
+        })
+
+    songs_json = json.dumps(song_data, ensure_ascii=False)
+
+    logo_html = (
+        f'<img src="{logo}" class="logo">'
+        if logo else
+        '<div class="logo-text">MON101</div>'
+    )
+
+    player_html = """
+    <html>
+    <head>
+    <style>
+
+    body {
+        margin: 0;
+        padding: 10px;
+        background: transparent;
+        color: white;
+        font-family: Arial, sans-serif;
+    }
+
+    .player {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 18px;
+        flex-wrap: wrap;
+        background: linear-gradient(135deg,#08172e,#201044);
+        border: 1px solid #00cfff;
+        border-radius: 18px;
+        padding: 15px;
+        box-shadow: 0 0 20px #00aaff55;
+    }
+
+    .logo {
+        width: 85px;
+        height: 85px;
+        object-fit: contain;
+        border-radius: 50%;
+        animation: spin 12s linear infinite,
+                   glow 2s ease-in-out infinite alternate;
+    }
+
+    .logo-text {
+        width: 85px;
+        height: 85px;
+        border-radius: 50%;
+        display: grid;
+        place-items: center;
+        background: #101f50;
+        color: #00eaff;
+        font-weight: bold;
+        border: 2px solid #00eaff;
+        animation: glow 2s infinite alternate;
+    }
+
+    @keyframes spin {
+        from { transform: rotate(0deg); }
+        to { transform: rotate(360deg); }
+    }
+
+    @keyframes glow {
+        from { box-shadow: 0 0 8px #00eaff; }
+        to { box-shadow: 0 0 25px #b04cff; }
+    }
+
+    .controls {
+        flex: 1;
+        min-width: 200px;
+    }
+
+    .song-name {
+        color: #55eaff;
+        font-size: 14px;
+        margin-bottom: 10px;
+        overflow-wrap: anywhere;
+    }
+
+    button {
+        background: linear-gradient(90deg,#007bc5,#7137ad);
+        color: white;
+        border: 1px solid #36dfff;
+        border-radius: 10px;
+        padding: 9px 16px;
+        margin: 3px;
+        cursor: pointer;
+    }
+
+    select {
+        background: #101e3d;
+        color: white;
+        padding: 8px;
+        border: 1px solid #00cfff;
+        border-radius: 8px;
+        max-width: 100%;
+    }
+
+    audio {
+        width: 100%;
+        margin-top: 8px;
+    }
+
+    </style>
+    </head>
+
+    <body>
+
+    <div class="player">
+
+        LOGO_PLACEHOLDER
+
+        <div class="controls">
+
+            <div class="song-name" id="songName">
+                MON101 GALAXY MUSIC
+            </div>
+
+            <select id="playlist" onchange="selectSong()">
+            </select>
+
+            <div>
+                <button onclick="previousSong()">⏮ ก่อนหน้า</button>
+                <button onclick="togglePlay()" id="playButton">▶ เล่น</button>
+                <button onclick="nextSong()">ถัดไป ⏭</button>
+            </div>
+
+            <audio id="audio" controls></audio>
+
+        </div>
+    </div>
+
+    <script>
+
+    const songs = SONGS_PLACEHOLDER;
+
+    let current = 0;
+
+    const audio = document.getElementById("audio");
+    const playlist = document.getElementById("playlist");
+    const songName = document.getElementById("songName");
+    const playButton = document.getElementById("playButton");
+
+    function init() {
+
+        songs.forEach((song, index) => {
+            let option = document.createElement("option");
+            option.value = index;
+            option.textContent = song.name;
+            playlist.appendChild(option);
+        });
+
+        if (songs.length > 0) {
+            loadSong(0, false);
+        } else {
+            songName.textContent = "ยังไม่พบไฟล์เพลงในโฟลเดอร์";
+        }
+    }
+
+    function loadSong(index, autoplay) {
+
+        if (!songs.length) return;
+
+        current = (index + songs.length) % songs.length;
+
+        audio.src = songs[current].src;
+
+        playlist.value = current;
+        songName.textContent = songs[current].name;
+
+        if (autoplay) {
+            audio.play().then(() => {
+                playButton.textContent = "⏸ หยุด";
+            }).catch(() => {
+                playButton.textContent = "▶ เล่น";
+            });
+        }
+    }
+
+    function selectSong() {
+        loadSong(Number(playlist.value), true);
+    }
+
+    function nextSong() {
+        loadSong(current + 1, true);
+    }
+
+    function previousSong() {
+        loadSong(current - 1, true);
+    }
+
+    function togglePlay() {
+
+        if (!songs.length) return;
+
+        if (audio.paused) {
+            audio.play().then(() => {
+                playButton.textContent = "⏸ หยุด";
+            }).catch(() => {
+                playButton.textContent = "▶ เล่น";
+            });
+        } else {
+            audio.pause();
+            playButton.textContent = "▶ เล่น";
+        }
+    }
+
+    audio.addEventListener("ended", nextSong);
+
+    audio.addEventListener("play", () => {
+        playButton.textContent = "⏸ หยุด";
+    });
+
+    audio.addEventListener("pause", () => {
+        playButton.textContent = "▶ เล่น";
+    });
+
+    init();
+
+    </script>
+    </body>
+    </html>
+    """
+
+    player_html = player_html.replace(
+        "LOGO_PLACEHOLDER",
+        logo_html
+    )
+
+    player_html = player_html.replace(
+        "SONGS_PLACEHOLDER",
+        songs_json
+    )
+
+    components.html(
+        player_html,
+        height=155,
+        scrolling=False
+    )
+
+
+# ============================================================
+# 6. SATELLITE MAP
+# ============================================================
+
+def create_map(center=None, zoom=17, draw_mode=False):
+
+    if center is None:
+        center = st.session_state.map_center
+
+    m = folium.Map(
+        location=center,
+        zoom_start=zoom,
+        control_scale=True,
+        tiles=None,
+        prefer_canvas=True
+    )
+
+    # Satellite layer
+    folium.TileLayer(
+        tiles=(
+            "https://server.arcgisonline.com/"
+            "ArcGIS/rest/services/World_Imagery/"
+            "MapServer/tile/{z}/{y}/{x}"
+        ),
+        attr="Esri World Imagery",
+        name="ภาพดาวเทียม",
+        overlay=False,
+        control=True
+    ).add_to(m)
+
+    # Street map
+    folium.TileLayer(
+        "OpenStreetMap",
+        name="แผนที่ถนน",
+        overlay=False,
+        control=True
+    ).add_to(m)
+
+    Fullscreen(
+        position="topleft"
+    ).add_to(m)
+
+    MousePosition(
+        position="bottomleft",
+        separator=" | ",
+        prefix="พิกัด:"
+    ).add_to(m)
+
+    if draw_mode:
+
+        Draw(
+            export=False,
+            position="topleft",
+            draw_options={
+                "polyline": True,
+                "polygon": True,
+                "rectangle": True,
+                "circle": False,
+                "circlemarker": False,
+                "marker": True
+            },
+            edit_options={
+                "edit": True,
+                "remove": True
+            }
+        ).add_to(m)
+
+    folium.LayerControl(
+        collapsed=True
+    ).add_to(m)
+
+    return m
+
+
+# ============================================================
+# 7. LOAD PARCEL BOUNDARIES
+# ============================================================
+
+def load_parcels():
+
+    if not PARCEL_FILE.exists():
+        return None
+
+    try:
+        with open(PARCEL_FILE, "r", encoding="utf-8") as f:
+            return json.load(f)
+
+    except Exception:
+        return None
+
+
+def add_parcel_lines(m):
+
+    data = load_parcels()
+
+    if not data:
+        return False
+
+    def clean_feature(feature):
+
+        # ไม่แสดงข้อมูลเจ้าของหรือเลขเอกสาร
+        feature["properties"] = {}
+
+        return feature
+
+    try:
+        features = data.get("features", [])
+
+        safe_features = []
+
+        for feature in features:
+
+            if feature.get("geometry"):
+                safe_features.append(
+                    clean_feature(dict(feature))
+                )
+
+        folium.GeoJson(
+            {
+                "type": "FeatureCollection",
+                "features": safe_features
+            },
+            name="เส้นแบ่งแปลงที่ดิน",
+            style_function=lambda x: {
+                "color": "#00eaff",
+                "weight": 2,
+                "opacity": 0.9,
+                "fill": False
+            },
+            highlight_function=lambda x: {
+                "color": "#ffff00",
+                "weight": 4,
+                "opacity": 1
+            },
+            tooltip=None
+        ).add_to(m)
+
+        return True
+
+    except Exception:
+        return False
+
+
+# ============================================================
+# 8. AREA CALCULATION
+# ============================================================
+
+def ring_area(ring):
+
+    if not ring or len(ring) < 4:
+        return 0
+
+    lons = [point[0] for point in ring]
+    lats = [point[1] for point in ring]
+
+    area, _ = GEOD.polygon_area_perimeter(
+        lons,
+        lats
+    )
+
+    return abs(area)
+
+
+def polygon_area(coordinates):
+
+    if not coordinates:
+        return 0
+
+    outer = ring_area(coordinates[0])
+
+    holes = sum(
+        ring_area(ring)
+        for ring in coordinates[1:]
+    )
+
+    return max(0, outer - holes)
+
+
+def geometry_area(geometry):
+
+    if not geometry:
+        return 0
+
+    geom_type = geometry.get("type")
+    coords = geometry.get("coordinates", [])
+
+    if geom_type == "Polygon":
+        return polygon_area(coords)
+
+    if geom_type == "MultiPolygon":
+        return sum(
+            polygon_area(poly)
+            for poly in coords
+        )
+
+    return 0
+
+
+def get_total_area(drawings):
+
+    total = 0
+
+    for feature in drawings:
+
+        if not isinstance(feature, dict):
+            continue
+
+        geometry = feature.get("geometry")
+
+        if geometry:
+            total += geometry_area(geometry)
+
+    return total
+
+
+def area_to_units(area):
+
+    rai = int(area // 1600)
+    remaining = area - rai * 1600
+
+    ngan = int(remaining // 400)
+    remaining -= ngan * 400
+
+    square_wa = remaining / 4
+
+    return rai, ngan, square_wa
+
+
+def display_area(area):
+
+    rai, ngan, square_wa = area_to_units(area)
+
+    c1, c2, c3, c4 = st.columns(4)
+
+    c1.metric("พื้นที่ทั้งหมด", f"{area:,.2f} ตร.ม.")
+    c2.metric("ไร่", f"{rai:,}")
+    c3.metric("งาน", f"{ngan:,}")
+    c4.metric("ตารางวา", f"{square_wa:,.2f}")
+
+
+# ============================================================
+# 9. HOME PAGE
+# ============================================================
+
+def page_home():
+
+    header()
+
+    st.write("")
+
+    galaxy_player()
+
+    st.write("")
+
+    st.markdown("### 🌌 GALAXY CONTROL CENTER")
+
+    menu_items = [
+        ("🛰️", "วัดพื้นที่แปลง"),
+        ("🗺️", "แผนที่เส้นแบ่งเขต"),
+        ("📜", "ค้นหาแปลง"),
+        ("🎵", "เครื่องเล่นเพลง"),
+        ("💰", "คำนวณค่าบริการ"),
+        ("📖", "คู่มือการใช้งาน")
+    ]
+
+    cols = st.columns(2)
+
+    for index, (icon, name) in enumerate(menu_items):
+
+        with cols[index % 2]:
+
+            st.markdown(
+                f"""
+                <div class="menu-card">
+                    <div style="font-size:28px">{icon}</div>
+                    <b>{name}</b>
+                </div>
+                """,
+                unsafe_allow_html=True
+            )
+
+            if st.button(
+                f"เปิด {name}",
+                key=f"home_{index}"
+            ):
+                st.session_state.menu = name
+                st.rerun()
+
+
+# ============================================================
+# 10. MEASUREMENT PAGE
+# ============================================================
+
+def page_measure():
+
+    st.markdown("## 🛰️ วัดพื้นที่แปลง")
+
+    st.caption(
+        "แตะเครื่องมือบนแผนที่เพื่อเพิ่มหมุด วาดแนวเขต "
+        "หรือแก้ไขตำแหน่งที่วาดไว้"
+    )
+
+    col1, col2, col3 = st.columns([2, 1, 1])
+
+    with col1:
+
+        location_text = st.text_input(
+            "ค้นหาพิกัดด้วยตัวเลข",
+            placeholder="เช่น 13.7563, 100.5018"
+        )
+
+    with col2:
+
+        zoom = st.selectbox(
+            "ระดับซูม",
+            [15, 16, 17, 18, 19, 20],
+            index=2
+        )
+
+    with col3:
+
+        if st.button("ล้างหมุดและเส้นทั้งหมด"):
+            st.session_state.drawings = []
+            st.rerun()
+
+    center = st.session_state.map_center
+
+    if location_text:
+
+        try:
+            lat, lon = map(
+                float,
+                location_text.split(",")
+            )
+
+            if -90 <= lat <= 90 and -180 <= lon <= 180:
+                center = [lat, lon]
+                st.session_state.map_center = center
+
+        except Exception:
+            st.warning("กรุณากรอกพิกัดในรูปแบบ ละติจูด, ลองจิจูด")
+
+    m = create_map(
+        center=center,
+        zoom=zoom,
+        draw_mode=True
+    )
+
+    # แสดงงานวาดที่บันทึกไว้ก่อนหน้า
+    if st.session_state.drawings:
+
+        folium.GeoJson(
+            {
+                "type": "FeatureCollection",
+                "features": st.session_state.drawings
+            },
+            name="งานวัดพื้นที่",
+            style_function=lambda x: {
+                "color": "#ffcc00",
+                "weight": 4,
+                "fillColor": "#00cfff",
+                "fillOpacity": 0.15
+            },
+            marker=folium.CircleMarker(
+                radius=7,
+                color="#ffcc00",
+                fill=True,
+                fill_opacity=1
+            )
+        ).add_to(m)
+
+    map_data = st_folium(
+        m,
+        height=630,
+        use_container_width=True,
+        returned_objects=[
+            "all_drawings",
+            "last_active_drawing",
+            "last_clicked",
+            "center",
+            "zoom"
+        ],
+        key="measure_map"
+    )
+
+    if map_data:
+
+        center_data = map_data.get("center")
+
+        if center_data:
+            try:
+                st.session_state.map_center = [
+                    center_data["lat"],
+                    center_data["lng"]
+                ]
+            except Exception:
+                pass
+
+        if map_data.get("zoom"):
+            st.session_state.map_zoom = map_data["zoom"]
+
+        new_drawings = map_data.get("all_drawings")
+
+        if new_drawings is not None:
+
+            if isinstance(new_drawings, dict):
+                features = new_drawings.get("features", [])
+
+                if features:
+                    st.session_state.drawings = features
+
+        active = map_data.get("last_active_drawing")
+
+        if active and isinstance(active, dict):
+
+            geometry = active.get("geometry")
+
+            if geometry and geometry.get("type") in [
+                "Polygon", "MultiPolygon"
+            ]:
+
+                current = st.session_state.drawings
+
+                if not current:
+                    st.session_state.drawings = [active]
+
+    st.write("")
+
+    st.markdown("### 📐 ผลการวัดพื้นที่")
+
+    area = get_total_area(
+        st.session_state.drawings
+    )
+
+    display_area(area)
+
+    st.caption(
+        "หมายเหตุ: พื้นที่คำนวณจากรูปหลายเหลี่ยมที่วาดบนแผนที่ "
+        "ควรตรวจสอบหมุดและแนวเขตก่อนนำไปใช้จริง"
+    )
+
+
+# ============================================================
+# 11. PARCEL MAP PAGE
+# ============================================================
+
+def page_parcel_map():
+
+    st.markdown("## 🗺️ แผนที่เส้นแบ่งเขตที่ดิน")
+
+    st.caption(
+        "แสดงแนวเส้นแบ่งแปลงโดยไม่แสดงชื่อเจ้าของ "
+        "และไม่แสดงเลขโฉนด"
+    )
+
+    c1, c2 = st.columns([2, 1])
+
+    with c1:
+        zoom = st.select_slider(
+            "ระดับความใกล้ของแผนที่",
+            options=[12, 13, 14, 15, 16, 17, 18, 19, 20],
+            value=17
+        )
+
+    with c2:
+        st.info("เปิดชั้นข้อมูลเส้นแบ่งแปลง")
+
+    m = create_map(
+        center=st.session_state.map_center,
+        zoom=zoom,
+        draw_mode=False
+    )
+
+    found = add_parcel_lines(m)
+
+    map_data = st_folium(
+        m,
+        height=680,
+        use_container_width=True,
+        returned_objects=[
+            "last_clicked",
+            "center",
+            "zoom"
+        ],
+        key="parcel_map"
+    )
+
+    if map_data:
+
+        if map_data.get("last_clicked"):
+
+            point = map_data["last_clicked"]
+
+            st.markdown("### 📍 ตำแหน่งที่เลือก")
+
+            st.write(
+                f"ละติจูด: {point['lat']:.7f}"
+            )
+
+            st.write(
+                f"ลองจิจูด: {point['lng']:.7f}"
+            )
+
+    if found:
+
+        st.success(
+            "กำลังแสดงข้อมูลเส้นแบ่งแปลงจาก parcels.geojson"
+        )
+
+    else:
+
+        st.warning(
+            "ยังไม่มีไฟล์ข้อมูลเส้นแบ่งแปลง "
+            "กรุณาเตรียม parcels.geojson ที่ได้รับอนุญาต "
+            "แล้วนำมาใส่ในโฟลเดอร์เดียวกับ Ta_app.py"
+        )
+
+    st.caption(
+        "แผนที่นี้ใช้เพื่อดูแนวแบ่งแปลงเบื้องต้น "
+        "ไม่ใช่เอกสารยืนยันกรรมสิทธิ์หรือแนวเขตทางกฎหมาย"
+    )
+
+
+# ============================================================
+# 12. PARCEL SEARCH PAGE
+# ============================================================
+
+def page_search():
+
+    st.markdown("## 📜 ค้นหาแปลง")
+
+    st.info(
+        "หน้านี้ใช้ค้นหาตำแหน่งบนแผนที่ "
+        "โดยไม่จำเป็นต้องกรอกเลขโฉนด"
+    )
+
+    lat = st.number_input(
+        "ละติจูด",
+        value=13.7563000,
+        format="%.7f"
+    )
+
+    lon = st.number_input(
+        "ลองจิจูด",
+        value=100.5018000,
+        format="%.7f"
+    )
+
+    if st.button("แสดงตำแหน่งบนแผนที่"):
+
+        st.session_state.map_center = [
+            lat,
+            lon
+        ]
+
+        st.session_state.menu = "แผนที่เส้นแบ่งเขต"
+        st.rerun()
+
+    st.markdown("---")
+
+    st.caption(
+        "การค้นหาแนวเขตแปลงจริงจำเป็นต้องมีข้อมูลรูปแปลง "
+        "ที่ได้รับอนุญาตให้ใช้งาน"
+    )
+
+
+# ============================================================
+# 13. MUSIC PAGE
+# ============================================================
+
+def page_music():
+
+    st.markdown("## 🎵 MON101 GALAXY MUSIC")
+
+    galaxy_player()
+
+    songs = get_songs()
+
+    st.markdown("### 🎧 รายชื่อเพลง")
+
+    if songs:
+
+        for index, song in enumerate(songs, 1):
+
+            st.markdown(
+                f"""
+                <div class="card">
+                    🎵 {index}. {html.escape(song.name)}
+                </div>
+                """,
+                unsafe_allow_html=True
+            )
+
+    else:
+
+        st.warning(
+            "ยังไม่พบไฟล์เพลง กรุณาใส่ไฟล์ MP3 หรือ WAV "
+            "ในโฟลเดอร์เดียวกับ Ta_app.py"
+        )
+
+
+# ============================================================
+# 14. SERVICE CALCULATOR
+# ============================================================
+
+def page_service():
+
+    st.markdown("## 💰 คำนวณค่าบริการ")
+
+    area_rai = st.number_input(
+        "จำนวนพื้นที่ (ไร่)",
+        min_value=0.0,
+        value=1.0,
+        step=0.5
+    )
+
+    plow_price = st.number_input(
+        "ค่าไถต่อไร่ (บาท)",
+        min_value=0,
+        value=250
+    )
+
+    rotavator_price = st.number_input(
+        "ค่าปั่นต่อไร่ (บาท)",
+        min_value=0,
+        value=350
+    )
+
+    plow = st.checkbox("คิดค่าไถ", value=True)
+    rotavator = st.checkbox("คิดค่าปั่น", value=True)
+
+    total = 0
+
+    if plow:
+        total += area_rai * plow_price
+
+    if rotavator:
+        total += area_rai * rotavator_price
+
+    st.markdown("---")
+
+    st.metric(
+        "ยอดรวมค่าบริการ",
+        f"{total:,.2f} บาท"
+    )
+
+    st.caption(
+        "สามารถปรับราคาต่อไร่ให้ตรงกับราคาบริการจริงได้"
+    )
+
+
+# ============================================================
+# 15. USER GUIDE
+# ============================================================
+
+def page_guide():
+
+    st.markdown("## 📖 คู่มือการใช้งาน")
+
+    with st.expander("🛰️ วิธีวัดพื้นที่"):
+
+        st.write("""
+        1. เข้าเมนูวัดพื้นที่
+        2. ใช้ปุ่มวาดรูปบนแผนที่
+        3. เลือก Polygon เพื่อวาดขอบเขต
+        4. แตะจุดบนแผนที่เพื่อสร้างแนวเขต
+        5. ใช้เครื่องมือแก้ไขเพื่อปรับตำแหน่ง
+        6. ระบบคำนวณพื้นที่จากรูปที่วาด
+        """)
+
+    with st.expander("🗺️ วิธีดูเส้นแบ่งแปลง"):
+
+        st.write("""
+        1. เข้าเมนูแผนที่เส้นแบ่งเขต
+        2. เลือกภาพดาวเทียม
+        3. ซูมดูพื้นที่ที่ต้องการ
+        4. เส้นแบ่งแปลงจะแสดงเมื่อมีไฟล์ข้อมูลที่ถูกต้อง
+        """)
+
+    with st.expander("🎵 วิธีใส่เพลง"):
+
+        st.write("""
+        นำไฟล์ MP3, WAV, OGG, M4A, AAC หรือ FLAC
+        มาใส่ในโฟลเดอร์เดียวกับ Ta_app.py
+        """)
+
+    with st.expander("📁 ไฟล์เส้นแบ่งแปลง"):
+
+        st.write("""
+        ไฟล์ parcels.geojson เป็นข้อมูลเสริม
+        สำหรับแสดงเส้นแบ่งแปลงที่ดิน
+
+        ต้องเป็นข้อมูลที่ได้รับอนุญาตให้ใช้งาน
+        และมีรูปทรง GeoJSON ที่ถูกต้อง
+        """)
+
+
+# ============================================================
+# 16. NAVIGATION
+# ============================================================
+
+menu_options = [
+    "หน้าหลัก",
+    "วัดพื้นที่แปลง",
+    "แผนที่เส้นแบ่งเขต",
+    "ค้นหาแปลง",
+    "เครื่องเล่นเพลง",
+    "คำนวณค่าบริการ",
+    "คู่มือการใช้งาน"
+]
+
+st.markdown("---")
+
+selected_menu = st.selectbox(
+    "🌌 เลือกเมนู MON101 GALAXY",
+    menu_options,
+    index=menu_options.index(st.session_state.menu)
+    if st.session_state.menu in menu_options else 0
 )
 
-html = r"""
-<!doctype html>
-<html lang="th">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css">
-<style>
-*{box-sizing:border-box}
-html,body{margin:0;padding:0;background:#030914;color:#f5fbff;font-family:system-ui,-apple-system,"Segoe UI",sans-serif}
-#map{height:58vh;min-height:360px;width:100%;position:relative;background:#101c2b}
-.topbar{position:absolute;z-index:2000;top:10px;left:10px;right:10px;display:flex;gap:7px;flex-wrap:wrap;pointer-events:none}
-.topbar button{pointer-events:auto;border:1px solid #ffffff66;border-radius:11px;padding:10px 13px;background:#07172bef;color:#fff;font-weight:800;font-size:14px;box-shadow:0 0 12px #00cfff55}
-#gps{border-color:#00d9ff;color:#9ff5ff}#pin{border-color:#00ff9d;color:#baffdd}
-#photo{border-color:#ffc84a;color:#ffe6a0}#new{border-color:#ff5577;color:#ffb5c5}
-#undo{border-color:#b77aff;color:#e0c4ff}#reload{border-color:#46aaff;color:#b5e3ff}
-.crosshair{position:absolute;z-index:1900;left:50%;top:50%;width:46px;height:46px;transform:translate(-50%,-50%);pointer-events:none;filter:drop-shadow(0 0 4px #000)}
-.crosshair:before,.crosshair:after{content:"";position:absolute;background:#ff2929;box-shadow:0 0 4px #fff}
-.crosshair:before{width:46px;height:3px;left:0;top:21px}
-.crosshair:after{width:3px;height:46px;left:21px;top:0}
-.cross-dot{position:absolute;left:50%;top:50%;width:10px;height:10px;transform:translate(-50%,-50%);border:2px solid white;background:#ff2020;border-radius:50%}
-#loading{position:absolute;z-index:1800;left:50%;top:50%;transform:translate(-50%,-50%);background:#061326ed;color:white;padding:14px 18px;border:1px solid #00cfff;border-radius:12px;font-weight:800;box-shadow:0 0 22px #00cfff66;text-align:center;display:block}
-.panel{background:linear-gradient(135deg,#071326,#101b34);color:#f9fafb;padding:12px;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;border:1px solid #164b70;border-top:0}
-.card{background:linear-gradient(145deg,#142643,#091426);border:1px solid #23527a;border-radius:11px;padding:10px;min-width:0}
-.label{font-size:12px;color:#8fdcf7}.value{font-size:19px;font-weight:850;margin-top:3px;color:#fff;overflow-wrap:anywhere}
-#status{grid-column:1/-1;color:#b9d8e8;font-size:13px;padding:5px}
-@media(max-width:700px){#map{height:56vh;min-height:340px}.topbar{gap:5px}.topbar button{padding:9px 10px;font-size:12px}.panel{grid-template-columns:repeat(2,minmax(0,1fr))}.value{font-size:17px}}
-@media print{html,body{background:white!important}#map{height:100vh!important;min-height:100vh!important}.panel,.topbar,#loading{display:none!important}.leaflet-control-zoom,.leaflet-control-attribution{display:none!important}}
-</style>
-</head>
-<body>
-<div id="map">
- <div id="loading">🛰️ กำลังเชื่อมต่อภาพดาวเทียม...</div>
- <div class="topbar">
-  <button id="gps">📍 GPS</button><button id="pin">📌 ปักหมุด</button>
-  <button id="undo">↩️ ลบล่าสุด</button><button id="new">🗑️ เริ่มใหม่</button>
-  <button id="reload">🛰️ โหลดภาพใหม่</button><button id="photo">📷 พิมพ์/บันทึก</button>
- </div>
- <div class="crosshair" id="crosshair"><div class="cross-dot"></div></div>
-</div>
-<div class="panel">
- <div class="card"><div class="label">จุดที่ปัก</div><div class="value" id="points">0</div></div>
- <div class="card"><div class="label">พื้นที่ ตร.ม.</div><div class="value" id="m2">0.00</div></div>
- <div class="card"><div class="label">พื้นที่ ไร่ (ทศนิยม)</div><div class="value" id="rai">0.0000</div></div>
- <div class="card"><div class="label">งาน</div><div class="value" id="ngan">0</div></div>
- <div class="card"><div class="label">ตารางวา</div><div class="value" id="sqw">0.00</div></div>
- <div class="card"><div class="label">ไถ 250 บาท/ไร่</div><div class="value" id="plow">0.00 ฿</div></div>
- <div class="card"><div class="label">พรวน 350 บาท/ไร่</div><div class="value" id="till">0.00 ฿</div></div>
- <div class="card"><div class="label">ไถ + พรวน 600 บาท/ไร่</div><div class="value" id="both">0.00 ฿</div></div>
- <div class="card" style="grid-column:1/-1"><div class="label">หน่วยพื้นที่แบบไทย</div><div class="value" id="thaiArea">0 ไร่ 0 งาน 0 ตารางวา</div></div>
- <div id="status">กำลังโหลดภาพดาวเทียม...</div>
-</div>
-<script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"></script>
-<script>
-(function(){
-"use strict";
-const $=id=>document.getElementById(id);
-function status(t){$("status").textContent=t}
-function showLoading(t){$("loading").textContent=t;$("loading").style.display="block"}
-function hideLoading(){$("loading").style.display="none"}
-if(typeof L==="undefined"){showLoading("โหลด Leaflet ไม่สำเร็จ กรุณาตรวจอินเทอร์เน็ตแล้วรีเฟรช");status("ไม่สามารถโหลดระบบแผนที่ได้");return}
-
-const VIEW_KEY="mon101_galaxy_view_v13";
-const POINT_KEY="mon101_galaxy_points_v13";
-const defaultView={lat:17.4138,lng:102.7875,zoom:15};
-function load(key,fallback){try{const v=localStorage.getItem(key);return v?JSON.parse(v):fallback}catch(e){return fallback}}
-function save(key,value){try{localStorage.setItem(key,JSON.stringify(value))}catch(e){}}
-const savedView=load(VIEW_KEY,defaultView);
-const map=L.map("map",{center:[Number(savedView.lat)||defaultView.lat,Number(savedView.lng)||defaultView.lng],zoom:Number(savedView.zoom)||defaultView.zoom,zoomControl:true,maxZoom:20,minZoom:1});
-const SAT_URL="https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}";
-let satellite=L.tileLayer(SAT_URL,{maxZoom:20,maxNativeZoom:19,attribution:"Tiles © Esri"}).addTo(map);
-let gotTile=false, tileErrors=0;
-satellite.on("tileload",()=>{gotTile=true;tileErrors=0;hideLoading();status("🛰️ ภาพดาวเทียมพร้อมแล้ว — เลื่อน/ซูมให้มุมแปลงตรงกากบาท")});
-satellite.on("tileerror",()=>{tileErrors++;if(!gotTile&&tileErrors>=3){showLoading("ภาพดาวเทียมโหลดไม่สำเร็จ ลองกดโหลดภาพใหม่");status("ตรวจสอบอินเทอร์เน็ตหรือเซิร์ฟเวอร์ภาพดาวเทียม")}});
-setTimeout(()=>map.invalidateSize(true),500);
-
-let points=load(POINT_KEY,[]);
-if(!Array.isArray(points))points=[];
-const pointLayer=L.layerGroup().addTo(map);
-const shapeLayer=L.layerGroup().addTo(map);
-
-function areaM2(coords){
- if(coords.length<3)return 0;
- const R=6378137;let sum=0;
- for(let i=0;i<coords.length;i++){
-  const p=coords[i],q=coords[(i+1)%coords.length];
-  const x=p[1]*Math.PI/180,y=p[0]*Math.PI/180;
-  const u=q[1]*Math.PI/180,w=q[0]*Math.PI/180;
-  sum+=(u-x)*(2+Math.sin(y)+Math.sin(w));
- }
- return Math.abs(sum*R*R/2);
-}
-function fmt(n,d){return Number(n||0).toLocaleString("th-TH",{minimumFractionDigits:d,maximumFractionDigits:d})}
-function render(){
- pointLayer.clearLayers();shapeLayer.clearLayers();
- points.forEach((p,i)=>L.circleMarker(p,{radius:6,weight:2,color:"#fff",fillColor:"#ff3030",fillOpacity:1}).bindTooltip("จุด "+(i+1)).addTo(pointLayer));
- if(points.length>=2)L.polyline(points,{color:"#00ff9d",weight:3,opacity:.95,dashArray:"8 5"}).addTo(shapeLayer);
- if(points.length>=3)L.polygon(points,{color:"#00ff9d",weight:3,fillColor:"#22c55e",fillOpacity:.2}).addTo(shapeLayer);
- const m=areaM2(points), raiDecimal=m/1600;
- const rai=Math.floor(m/1600), afterRai=m-rai*1600;
- const ngan=Math.floor(afterRai/400), sqw=(afterRai-ngan*400)/4;
- $("points").textContent=points.length;
- $("m2").textContent=fmt(m,2);
- $("rai").textContent=fmt(raiDecimal,4);
- $("ngan").textContent=ngan;
- $("sqw").textContent=fmt(sqw,2);
- $("thaiArea").textContent=rai+" ไร่ "+ngan+" งาน "+fmt(sqw,2)+" ตารางวา";
- $("plow").textContent=fmt(raiDecimal*250,2)+" ฿";
- $("till").textContent=fmt(raiDecimal*350,2)+" ฿";
- $("both").textContent=fmt(raiDecimal*600,2)+" ฿";
- save(POINT_KEY,points);
-}
-map.on("moveend",()=>{const c=map.getCenter();save(VIEW_KEY,{lat:c.lat,lng:c.lng,zoom:map.getZoom()})});
-
-$("gps").onclick=function(){
- if(!navigator.geolocation){status("อุปกรณ์หรือเบราว์เซอร์นี้ไม่รองรับ GPS");return}
- status("กำลังค้นหาตำแหน่ง GPS — กรุณาอนุญาตตำแหน่ง");
- navigator.geolocation.getCurrentPosition(
-  p=>{map.setView([p.coords.latitude,p.coords.longitude],19,{animate:true});status("พบตำแหน่ง GPS แล้ว — เลื่อนภาพให้มุมแปลงตรงกากบาท")},
-  e=>{status("GPS ใช้งานไม่ได้: "+e.message+" (ต้องเปิดผ่าน HTTPS และอนุญาตตำแหน่ง)")},
-  {enableHighAccuracy:true,timeout:20000,maximumAge:0}
- );
-};
-$("pin").onclick=function(){
- const c=map.getCenter();points.push([Number(c.lat.toFixed(8)),Number(c.lng.toFixed(8))]);
- render();status("📌 ปักหมุดแล้ว "+points.length+" จุด — เลื่อนไปยังมุมถัดไปได้เลย");
-};
-$("undo").onclick=function(){if(points.length){points.pop();render();status("ลบจุดล่าสุดแล้ว")}else status("ยังไม่มีจุดให้ลบ")};
-$("new").onclick=function(){if(confirm("เริ่มแปลงใหม่และลบจุดที่ปักทั้งหมดหรือไม่?")){points=[];render();status("เริ่มแปลงใหม่แล้ว")}};
-$("reload").onclick=function(){
- showLoading("🛰️ กำลังโหลดภาพดาวเทียมใหม่...");gotTile=false;tileErrors=0;
- map.removeLayer(satellite);
- satellite=L.tileLayer(SAT_URL,{maxZoom:20,maxNativeZoom:19,attribution:"Tiles © Esri"}).addTo(map);
- setTimeout(()=>map.invalidateSize(true),300);
-};
-$("photo").onclick=function(){
- $("crosshair").style.visibility="hidden";
- setTimeout(()=>{window.print();$("crosshair").style.visibility="";status("ใช้เมนูพิมพ์ของเบราว์เซอร์เพื่อบันทึกเป็น PDF หรือภาพ")},150);
-};
-render();
-})();
-</script>
-</body>
-</html>
-"""
+st.session_state.menu = selected_menu
 
 
-# Compact music area: tap the menu to reveal the available tracks.
-if AUDIO_FILES:
-    st.markdown("""
-    <style>
-    div[data-testid="stExpander"] {
-      border:1px solid #167eaa !important;border-radius:15px !important;
-      background:linear-gradient(135deg,#071326,#111c35) !important;
-      box-shadow:0 0 16px #00cfff20;
-    }
-    div[data-testid="stAudio"] {width:100%;}
-    </style>
-    """, unsafe_allow_html=True)
-    music_col, logo_col = st.columns([5, 1], vertical_alignment="center")
-    with music_col:
-        with st.expander("🎵 เปิดเมนูเพลง — แตะเพื่อดูรายชื่อเพลง", expanded=False):
-            chosen_song = st.selectbox(
-                "เลือกรายชื่อเพลง",
-                AUDIO_FILES,
-                format_func=lambda name: os.path.splitext(name)[0],
-                key="mon101_song_choice",
-            )
-            song_path = os.path.join(APP_DIR, chosen_song)
-            mime = {
-                ".mp3": "audio/mpeg", ".wav": "audio/wav",
-                ".m4a": "audio/mp4", ".ogg": "audio/ogg",
-                ".aac": "audio/aac", ".flac": "audio/flac",
-            }.get(os.path.splitext(chosen_song)[1].lower(), "audio/mpeg")
-            st.audio(song_path, format=mime)
-    with logo_col:
-        if os.path.isfile(LOGO_PATH):
-            st.image(LOGO_PATH, use_container_width=True)
-else:
-    st.caption("🎵 เพิ่มไฟล์เพลง .mp3 / .wav / .m4a / .ogg ไว้ในโฟลเดอร์เดียวกับ app.py แล้วเมนูเพลงจะแสดงที่นี่")
+# ============================================================
+# 17. RUN APP
+# ============================================================
 
-# Keep enough height for map + calculation panel on mobile/desktop.
-components.html(html, height=820, scrolling=True)
+if st.session_state.menu == "หน้าหลัก":
 
-st.divider()
-st.subheader("🎵 เครื่องเล่นเพลง")
-if AUDIO_FILES:
-    for filename in AUDIO_FILES:
-        st.write("🎵 " + filename)
-        file_path = os.path.join(APP_DIR, filename)
-        audio_format = "audio/mpeg" if filename.lower().endswith(".mp3") else None
-        st.audio(file_path, format=audio_format)
-else:
-    st.caption("วางไฟล์ .mp3 / .wav / .m4a / .ogg ไว้โฟลเดอร์เดียวกับ app.py ได้")
+    page_home()
 
-st.divider()
-st.subheader("💰 อัตราค่าบริการ")
-a, b, c = st.columns(3)
-a.metric("ไถ", "250 บาท/ไร่")
-b.metric("พรวน/ปั่นดิน", "350 บาท/ไร่")
-c.metric("ไถ + พรวน", "600 บาท/ไร่")
+elif st.session_state.menu == "วัดพื้นที่แปลง":
 
-st.caption("หมายเหตุ: GPS ใช้ตำแหน่งของอุปกรณ์ที่เปิดแอปเท่านั้น ต้องอนุญาตตำแหน่งและเปิดเว็บผ่าน HTTPS; ค่าพื้นที่เป็นค่าประมาณจากพิกัดที่ปัก ควรตรวจสอบกับการวัดภาคสนามก่อนใช้คิดค่าบริการจริง")
+    page_measure()
+
+elif st.session_state.menu == "แผนที่เส้นแบ่งเขต":
+
+    page_parcel_map()
+
+elif st.session_state.menu == "ค้นหาแปลง":
+
+    page_search()
+
+elif st.session_state.menu == "เครื่องเล่นเพลง":
+
+    page_music()
+
+elif st.session_state.menu == "คำนวณค่าบริการ":
+
+    page_service()
+
+elif st.session_state.menu == "คู่มือการใช้งาน":
+
+    page_guide()
+
+
+# ============================================================
+# END MON101 GALAXY
+# ============================================================
