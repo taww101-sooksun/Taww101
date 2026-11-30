@@ -1,7 +1,6 @@
 import os, json, math, base64, mimetypes
 from pathlib import Path
 import streamlit as st
-import streamlit.components.v1 as components
 
 APP_DIR = Path(__file__).resolve().parent
 st.set_page_config(page_title="MON101 • GALAXY PARCEL", page_icon="🛰️", layout="wide", initial_sidebar_state="collapsed")
@@ -84,7 +83,7 @@ function calcArea(a){if(a.length<3)return 0;let R=6378137,s=0;for(let i=0;i<a.le
 function redraw(){layer.clearLayers();markers=[];pts.forEach((p,i)=>{let m=L.marker(p,{draggable:true}).addTo(layer).bindTooltip('หมุด '+(i+1));m.on('dragend',e=>{pts[i]=e.target.getLatLng();redraw()});markers.push(m)});if(polygon)map.removeLayer(polygon);polygon=null;if(pts.length>=2)polygon=L.polyline(pts,{color:'#00ff9d',weight:3}).addTo(map);if(pts.length>=3)polygon=L.polygon(pts,{color:'#00ff9d',weight:3,fillColor:'#00ff9d',fillOpacity:.17}).addTo(map);let m2=calcArea(pts),rai=m2/1600,r=Math.floor(rai),ng=Math.floor((rai-r)*4),wa=((rai-r)*4-ng)*100;$('n').textContent=pts.length;$('m2').textContent=m2.toFixed(2);$('rai').textContent=rai.toFixed(4);$('thai').textContent=r+' ไร่ '+ng+' งาน '+wa.toFixed(2)+' ตร.ว.';$('status').textContent=pts.length<3?'แตะเพิ่มหมุดอย่างน้อย 3 จุดเพื่อคำนวณพื้นที่':'คำนวณพื้นที่แล้ว • ลากหมุดเพื่อปรับแนวเขตได้'}
 map.on('click',e=>{pts.push(e.latlng);redraw()});$('gps').onclick=()=>{if(!navigator.geolocation){$('status').textContent='อุปกรณ์ไม่รองรับ GPS';return} $('status').textContent='กำลังค้นหาตำแหน่งปัจจุบัน...';navigator.geolocation.getCurrentPosition(p=>{let ll=[p.coords.latitude,p.coords.longitude];map.setView(ll,19);if(locationMarker)map.removeLayer(locationMarker);locationMarker=L.marker(ll).addTo(map).bindPopup('ตำแหน่งปัจจุบัน • ค่าความแม่นยำประมาณ '+Math.round(p.coords.accuracy)+' เมตร').openPopup();$('status').textContent='พบตำแหน่งปัจจุบันแล้ว แตะรอบแปลงเพื่อวางหมุด'},e=>$('status').textContent='ไม่สามารถอ่าน GPS: '+e.message,{enableHighAccuracy:true,timeout:20000,maximumAge:0})};$('add').onclick=()=>{pts.push(map.getCenter());redraw()};$('undo').onclick=()=>{pts.pop();redraw()};$('clear').onclick=()=>{pts=[];redraw()};$('parcel').onclick=()=>map.hasLayer(parcels)?map.removeLayer(parcels):parcels.addTo(map);$('fit').onclick=()=>{if(parcels.getLayers().length)map.fitBounds(parcels.getBounds().pad(.1));else $('status').textContent='ยังไม่มีข้อมูลแปลงให้แสดง'};setTimeout(()=>map.invalidateSize(),350);
 </script></body></html>'''.replace('__CONFIG__', cfg)
-    components.html(map_html, height=760, scrolling=False)
+    st.iframe(map_html, height=760)
     st.caption("หมายเหตุ: อนุญาตตำแหน่ง (Location) และเปิดผ่าน HTTPS เพื่อให้ GPS ทำงานได้ดี การคำนวณพื้นที่เป็นค่าประมาณจากหมุดบนแผนที่")
 
 with gov_tab:
@@ -132,7 +131,7 @@ with music_tab:
             tracks.append({"name":p.stem,"src":"data:"+mime+";base64,"+base64.b64encode(p.read_bytes()).decode()})
         music_json=json.dumps(tracks,ensure_ascii=False).replace('</','<\\/')
         player=r'''<!doctype html><html lang="th"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>body{margin:0;background:linear-gradient(120deg,#071326,#102c50,#170e35);color:#eafaff;font-family:system-ui}.wrap{border:1px solid #168fbe;border-radius:15px;padding:15px;box-shadow:0 0 20px #00cfff22}.title{font-size:20px;font-weight:900;color:#9beeff}.now{padding:12px;background:#061326;border:1px solid #245477;border-radius:10px;margin:10px 0}.controls{display:flex;gap:8px;flex-wrap:wrap}.controls button{background:#0c2944;color:white;border:1px solid #00cfff;border-radius:9px;padding:10px 15px;font-weight:800}audio{width:100%;margin:8px 0}.list{max-height:220px;overflow:auto;margin-top:10px}.track{padding:8px;border-bottom:1px solid #23445f;cursor:pointer}.track.active{color:#00f0ff;background:#12304b;border-radius:7px}</style></head><body><div class="wrap"><div class="title">🎧 MON101 MUSIC PLAYER</div><div class="now" id="now">พร้อมเล่นเพลง</div><audio id="audio" controls></audio><div class="controls"><button id="prev">⏮ ก่อนหน้า</button><button id="play">▶ เล่นเพลง</button><button id="next">ถัดไป ⏭</button><button id="shuffle">🔀 สุ่ม: ปิด</button></div><div class="list" id="list"></div><div style="color:#9edcf4;font-size:12px;margin-top:8px">เมื่อเพลงจบ ระบบจะเล่นเพลงถัดไปอัตโนมัติ • ต้องกดเล่นครั้งแรกเองตามข้อจำกัดการเล่นเสียงของเบราว์เซอร์</div></div><script>const tracks=__TRACKS__,a=document.getElementById('audio'),now=document.getElementById('now'),list=document.getElementById('list');let idx=0,shuffle=false;function render(){list.innerHTML='';tracks.forEach((t,i)=>{let d=document.createElement('div');d.className='track'+(i===idx?' active':'');d.textContent=(i+1)+'. '+t.name;d.onclick=()=>load(i,true);list.appendChild(d)})}function load(i,autoplay){idx=(i+tracks.length)%tracks.length;a.src=tracks[idx].src;now.textContent='กำลังเลือก: '+tracks[idx].name;render();if(autoplay)a.play().catch(()=>now.textContent='กดปุ่มเล่นเพื่อเริ่ม: '+tracks[idx].name)}function next(){load(shuffle?Math.floor(Math.random()*tracks.length):idx+1,true)}a.addEventListener('ended',next);document.getElementById('prev').onclick=()=>load(idx-1,true);document.getElementById('next').onclick=next;document.getElementById('play').onclick=()=>a.paused?a.play():a.pause();document.getElementById('shuffle').onclick=e=>{shuffle=!shuffle;e.target.textContent='🔀 สุ่ม: '+(shuffle?'เปิด':'ปิด')};load(0,false);</script></body></html>'''.replace('__TRACKS__',music_json)
-        components.html(player,height=440,scrolling=False)
+        st.iframe(player, height=440)
         st.caption(f"พบไฟล์เพลง {len(audio_files)} เพลงในโฟลเดอร์เดียวกับไฟล์แอป")
     else:
         st.info("นำไฟล์ .mp3 / .wav / .ogg / .m4a / .aac มาวางในโฟลเดอร์เดียวกับ MON101_GALAXY_PARCEL.py แล้วเพลงจะแสดงที่นี่")
@@ -155,4 +154,3 @@ with help_tab:
 
 st.divider()
 st.caption("MON101 GALAXY PARCEL • แผนที่ดาวเทียมและการวัดพื้นที่เพื่อการสำรวจเบื้องต้น • ตรวจสอบแนวเขตกับหน่วยงานที่เกี่ยวข้องก่อนใช้อ้างอิงทางกฎหมาย")
-    
