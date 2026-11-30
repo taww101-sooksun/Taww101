@@ -28,3 +28,4 @@ shapely
 streamlit
 pandas
 skyfield
+pyproj
