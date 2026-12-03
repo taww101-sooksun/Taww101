@@ -1,366 +1,2036 @@
-from pathlib import Path
-import base64
-import json
-import mimetypes
-
 import streamlit as st
 import streamlit.components.v1 as components
 
-# ============================================================
-# SYNAPSE NEON VISUALIZER STUDIO
-# Put app.py, logo1.jpg and music files in the same folder.
-# ============================================================
+import os
+import json
+import base64
+import mimetypes
+from pathlib import Path
+
+
+# =====================================================
+# SYNAPSE NEON MUSIC STUDIO
+# =====================================================
 
 APP_DIR = Path(__file__).resolve().parent
-AUDIO_EXTENSIONS = {".mp3", ".wav", ".ogg", ".m4a", ".aac", ".flac"}
 
 st.set_page_config(
-    page_title="SYNAPSE NEON VISUALIZER STUDIO",
+    page_title="SYNAPSE NEON MUSIC",
     page_icon="🎧",
     layout="wide",
-    initial_sidebar_state="collapsed",
+    initial_sidebar_state="collapsed"
 )
 
-st.markdown(
-    """
-    <style>
-    html, body, [data-testid="stAppViewContainer"] {
-        background: #03040b !important;
-        color: #eafcff !important;
-    }
-    [data-testid="stHeader"], [data-testid="stToolbar"],
-    [data-testid="stDecoration"], footer, #MainMenu {
-        display: none !important;
-    }
-    .block-container {
-        max-width: 100% !important;
-        padding: 0.25rem 0.35rem 0.25rem !important;
-    }
-    </style>
-    """,
-    unsafe_allow_html=True,
-)
 
-def data_uri(path: Path) -> str:
-    mime = mimetypes.guess_type(path.name)[0] or "application/octet-stream"
-    encoded = base64.b64encode(path.read_bytes()).decode("ascii")
-    return f"data:{mime};base64,{encoded}"
+# =====================================================
+# HIDE STREAMLIT INTERFACE
+# =====================================================
 
-music_files = sorted(
-    [p for p in APP_DIR.iterdir() if p.is_file() and p.suffix.lower() in AUDIO_EXTENSIONS],
-    key=lambda p: p.name.lower(),
-)
+st.markdown("""
+<style>
 
-if not music_files:
-    st.error("ยังไม่พบไฟล์เพลง กรุณาวางไฟล์ MP3/WAV ไว้ในโฟลเดอร์เดียวกับ app.py")
-    st.code("app.py\nlogo1.jpg\n01-song.mp3\n02-song.mp3\n...")
-    st.stop()
+#MainMenu {visibility:hidden;}
 
-# Embed the tracks so the browser player can read the files directly.
-# For faster loading, keep each MP3 reasonably compressed.
-tracks = []
-for p in music_files:
-    tracks.append({
-        "name": p.stem,
-        "src": data_uri(p),
-        "type": mimetypes.guess_type(p.name)[0] or "audio/mpeg",
-    })
+header {visibility:hidden;}
+
+footer {visibility:hidden;}
+
+.stApp {
+    background:#03030a;
+}
+
+.block-container {
+    padding:0 !important;
+    margin:0 !important;
+    max-width:100% !important;
+}
+
+[data-testid="stSidebar"] {
+    display:none;
+}
+
+iframe {
+    border:none !important;
+}
+
+</style>
+""", unsafe_allow_html=True)
+
+
+# =====================================================
+# LOAD LOGO
+# =====================================================
 
 logo_path = APP_DIR / "logo1.jpg"
-logo_uri = data_uri(logo_path) if logo_path.exists() else ""
 
-payload = json.dumps(
-    {"tracks": tracks, "logo": logo_uri},
-    ensure_ascii=False,
-).replace("</", "<\\/")
+logo_data = ""
+
+if logo_path.exists():
+
+    with open(logo_path, "rb") as f:
+
+        logo_data = base64.b64encode(
+            f.read()
+        ).decode("utf-8")
+
+
+if logo_data:
+
+    logo_url = "data:image/jpeg;base64," + logo_data
+
+else:
+
+    logo_url = ""
+
+
+# =====================================================
+# LOAD MUSIC FROM SAME FOLDER
+# =====================================================
+
+AUDIO_EXTENSIONS = {
+    ".mp3",
+    ".wav",
+    ".ogg",
+    ".m4a",
+    ".aac",
+    ".flac"
+}
+
+music_files = sorted([
+    p for p in APP_DIR.iterdir()
+    if p.is_file()
+    and p.suffix.lower() in AUDIO_EXTENSIONS
+])
+
+
+music_library = []
+
+for path in music_files:
+
+    try:
+
+        mime = mimetypes.guess_type(
+            path.name
+        )[0]
+
+        if not mime:
+            mime = "audio/mpeg"
+
+        with open(path, "rb") as f:
+
+            encoded = base64.b64encode(
+                f.read()
+            ).decode("utf-8")
+
+        music_library.append({
+
+            "name": path.stem,
+
+            "type": mime,
+
+            "src": (
+                "data:"
+                + mime
+                + ";base64,"
+                + encoded
+            )
+
+        })
+
+    except Exception:
+
+        pass
+
+
+tracks_json = json.dumps(
+    music_library,
+    ensure_ascii=False
+)
+
+logo_json = json.dumps(logo_url)
+
+
+# =====================================================
+# HTML START
+# =====================================================
 
 html = r"""
-<!doctype html>
+
+<!DOCTYPE html>
+
 <html>
+
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+
+<meta charset="UTF-8">
+
+<meta name="viewport"
+content="width=device-width,
+initial-scale=1.0,
+maximum-scale=1.0,
+user-scalable=no">
+
+
 <style>
-*{box-sizing:border-box}
-html,body{margin:0;width:100%;min-height:100%;background:#03040b;color:#eaffff;font-family:Arial,Helvetica,sans-serif}
-body{overflow-x:hidden}
-:root{--cyan:#00f5ff;--blue:#168bff;--purple:#9b42ff;--pink:#ff2bc2;--gold:#ffd66b}
-.shell{width:100%;max-width:1050px;margin:0 auto;padding:3px 5px 4px;position:relative}
-.topline{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:0 2px 4px}
-.brand{font-size:clamp(15px,3vw,23px);font-weight:900;letter-spacing:3px;color:#eaffff;text-shadow:0 0 7px #00eaff,0 0 18px #007cff}
-.brand span{color:#ff4bd2}
-.live{font-size:10px;letter-spacing:2px;color:#8dfcff;border:1px solid #00d9ff66;padding:5px 8px;border-radius:20px;box-shadow:0 0 12px #00d9ff33}
-.stage-wrap{position:relative;width:100%;margin:auto;border:1px solid #1ddfff66;border-radius:16px;overflow:hidden;background:#030611;box-shadow:0 0 12px #00d9ff55,0 0 35px #6b20ff33,inset 0 0 35px #071b3a}
-.stage{position:relative;width:100%;height:clamp(220px,36vh,320px);min-height:220px;overflow:hidden;background:#030611}
-.stage.landscape{height:clamp(190px,30vh,280px);min-height:190px}
-canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
-.overlay{position:absolute;inset:0;pointer-events:none;display:flex;flex-direction:column;align-items:center;justify-content:space-between;padding:5.5% 5% 6%}
-.visual-title{text-align:center;width:100%;margin-top:1%;font-size:clamp(17px,4.5vw,30px);font-weight:900;letter-spacing:2px;text-transform:uppercase;color:#fff;text-shadow:0 0 5px #fff,0 0 12px #00eaff,0 0 25px #087dff;animation:titlePulse 2.2s ease-in-out infinite}
-.subtitle{font-size:clamp(8px,2vw,12px);letter-spacing:4px;color:#9bfaff;margin-top:5px;text-shadow:0 0 10px #00eaff}
-.logo-zone{position:relative;width:min(65%,310px);aspect-ratio:1/1;display:grid;place-items:center;margin:auto}
-.orbit{position:absolute;inset:0;border:2px solid #00f5ff88;border-radius:50%;box-shadow:0 0 12px #00eaff, inset 0 0 15px #00eaff55;animation:spin 12s linear infinite}
-.orbit.o2{inset:7%;border-color:#bd45ff99;box-shadow:0 0 13px #b52bff;animation:spin 8s linear infinite reverse}
-.orbit.o3{inset:-7%;border:1px dashed #ff3fc9aa;animation:spin 18s linear infinite}
-.logo-core{width:64%;height:64%;border-radius:50%;display:grid;place-items:center;overflow:hidden;background:radial-gradient(circle,#17264a,#060a18 65%,#000);border:2px solid #7dfaff;box-shadow:0 0 14px #00f5ff,0 0 34px #146cff,0 0 65px #8c26ff77}
-.logo-core img{width:100%;height:100%;object-fit:contain}
-.logo-fallback{font-size:clamp(30px,9vw,68px);font-weight:900;color:#fff;text-shadow:0 0 12px #00eaff,0 0 30px #a32cff}
-.track-bottom{text-align:center;width:100%;margin-bottom:1%}
-.track-bottom .track-name{font-size:clamp(14px,3.5vw,24px);font-weight:800;letter-spacing:1.5px;color:#fff;text-shadow:0 0 7px #00eaff,0 0 17px #a52dff;animation:titlePulse 2.8s infinite}
-.track-bottom .tag{font-size:9px;letter-spacing:4px;color:#ffc7f2;margin-top:7px;text-shadow:0 0 9px #ff2bc2}
-@keyframes spin{to{transform:rotate(360deg)}}
-@keyframes titlePulse{0%,100%{filter:brightness(1);text-shadow:0 0 7px #00eaff,0 0 18px #8c31ff}50%{filter:brightness(1.55);text-shadow:0 0 10px #fff,0 0 25px #00eaff,0 0 42px #ff2bc2}}
-.toolbar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:4px;margin:4px 1px 3px}
-.group{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
-button,select{font:700 11px Arial;letter-spacing:.5px;color:#eaffff;background:linear-gradient(145deg,#101c36,#090d1d);border:1px solid #00dfff88;border-radius:9px;padding:9px 11px;box-shadow:0 0 9px #00dfff22;cursor:pointer}
-button:active{transform:scale(.96);box-shadow:0 0 16px #00eaff}
-button.primary{background:linear-gradient(100deg,#006c9b,#6b1e9b);border-color:#70faff;box-shadow:0 0 15px #00dfff66}
-button.record{border-color:#ff3d83;color:#ffb8d0}
-button.recording{background:#8e123c;color:white;box-shadow:0 0 17px #ff2677}
-select{max-width:100%;padding:8px}
-.seek-row{display:grid;grid-template-columns:36px 1fr 36px;gap:5px;align-items:center;margin:2px 3px;color:#9cefff;font-size:9px}
-input[type=range]{width:100%;accent-color:#00eaff}
-.panel{border:1px solid #1b8eaa88;border-radius:10px;background:linear-gradient(135deg,#081426ee,#10091fee);padding:5px 7px;margin-top:3px;box-shadow:inset 0 0 18px #00aaff13,0 0 12px #00bfff18}
-.panel-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:3px}
-.panel-title{font-size:11px;font-weight:900;letter-spacing:3px;color:#8ffaff;text-shadow:0 0 9px #00eaff}
-.song-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:3px;max-height:118px;overflow:auto}
-.song{display:flex;align-items:center;gap:5px;text-align:left;min-width:0;padding:4px 6px;border:1px solid #263c62;background:#080f20;border-radius:8px;color:#c9eaff;font-size:10px}
-.song.active{border-color:#ff3bc7;background:linear-gradient(90deg,#17264a,#35103b);box-shadow:0 0 12px #ff2bc255;color:#fff}
-.song .num{color:#00f5ff;font-weight:900}
-.song .songtext{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.options{display:flex;gap:6px;flex-wrap:wrap}
-.note{display:none;font-size:9px;color:#83a8c8;line-height:1.3;margin:3px 2px 0}
-.status{font-size:10px;color:#9cfaff;min-height:14px}
-@media(min-width:700px){.stage{height:clamp(260px,42vh,380px);min-height:260px}.logo-zone{width:min(34%,250px)}.overlay{padding:2% 5%}.song-list{grid-template-columns:repeat(5,minmax(0,1fr));max-height:75px}}
-@media(max-width:420px){.shell{padding:2px 4px}.toolbar{gap:3px;margin:3px 1px}.group{gap:3px}button{padding:6px 7px;font-size:9px;border-radius:7px}.song-list{grid-template-columns:1fr 1fr;max-height:118px}.stage{height:clamp(210px,34vh,285px);min-height:210px}.logo-zone{width:min(55%,220px)}.visual-title{font-size:15px}.subtitle{font-size:8px}.track-bottom .track-name{font-size:14px}}
+
+* {
+    box-sizing:border-box;
+    margin:0;
+    padding:0;
+}
+
+html,body {
+
+    width:100%;
+    height:100%;
+
+    overflow:hidden;
+
+    background:#02020a;
+
+    font-family:Arial,sans-serif;
+
+    color:white;
+
+}
+
+#studio {
+
+    position:relative;
+
+    width:100%;
+
+    height:850px;
+
+    max-height:100vh;
+
+    overflow:hidden;
+
+    background:
+    radial-gradient(
+        circle at 50% 45%,
+        #10132b 0%,
+        #050611 45%,
+        #010107 100%
+    );
+
+}
+
+
+/* BACKGROUND GRID */
+
+.grid {
+
+    position:absolute;
+
+    inset:0;
+
+    background-image:
+
+    linear-gradient(
+        rgba(0,255,255,.07) 1px,
+        transparent 1px
+    ),
+
+    linear-gradient(
+        90deg,
+        rgba(0,255,255,.07) 1px,
+        transparent 1px
+    );
+
+    background-size:35px 35px;
+
+    opacity:.65;
+
+}
+
+
+/* SCAN LINES */
+
+.scan {
+
+    position:absolute;
+
+    inset:0;
+
+    pointer-events:none;
+
+    background:repeating-linear-gradient(
+
+        0deg,
+
+        transparent,
+
+        transparent 3px,
+
+        rgba(255,255,255,.035) 4px
+
+    );
+
+    z-index:10;
+
+}
+
+
+/* PARTICLES */
+
+#particles {
+
+    position:absolute;
+
+    width:100%;
+
+    height:100%;
+
+    inset:0;
+
+}
+
+
+/* HEADER */
+
+.header {
+
+    position:absolute;
+
+    top:20px;
+
+    left:22px;
+
+    right:22px;
+
+    display:flex;
+
+    justify-content:space-between;
+
+    align-items:center;
+
+    z-index:5;
+
+}
+
+.brand {
+
+    font-size:clamp(25px,7vw,42px);
+
+    font-weight:900;
+
+    letter-spacing:8px;
+
+    color:#a7faff;
+
+    text-shadow:
+
+    0 0 8px #00eaff,
+
+    0 0 25px #008cff,
+
+    0 0 55px #00d9ff;
+
+}
+
+.subtitle {
+
+    font-size:9px;
+
+    letter-spacing:4px;
+
+    color:#9aa8c8;
+
+    margin-top:6px;
+
+}
+
+.status {
+
+    text-align:right;
+
+    font-size:10px;
+
+    letter-spacing:3px;
+
+    color:#f8dc65;
+
+    line-height:2;
+
+}
+
+
+/* TOP SPECTRUM */
+
+#spectrum {
+
+    position:absolute;
+
+    top:125px;
+
+    left:3%;
+
+    width:94%;
+
+    height:120px;
+
+}
+
+
+/* MAIN VISUALIZER */
+
+.visualizer {
+
+    position:absolute;
+
+    width:min(88vw,510px);
+
+    height:min(88vw,510px);
+
+    max-height:510px;
+
+    max-width:510px;
+
+    left:50%;
+
+    top:47%;
+
+    transform:translate(-50%,-50%);
+
+    display:flex;
+
+    align-items:center;
+
+    justify-content:center;
+
+}
+
+
+/* CIRCULAR CANVAS */
+
+#visual {
+
+    position:absolute;
+
+    width:100%;
+
+    height:100%;
+
+    inset:0;
+
+}
+
+
+/* LOGO */
+
+.logo-box {
+
+    width:38%;
+
+    aspect-ratio:1/1;
+
+    border-radius:50%;
+
+    overflow:hidden;
+
+    position:relative;
+
+    z-index:3;
+
+    display:flex;
+
+    justify-content:center;
+
+    align-items:center;
+
+    background:#03030a;
+
+    border:3px solid #c5faff;
+
+    box-shadow:
+
+    0 0 12px #00eaff,
+
+    0 0 35px #008cff,
+
+    0 0 65px #a000ff,
+
+    inset 0 0 25px #004cff;
+
+    animation:logoPulse 3s infinite alternate;
+
+}
+
+.logo-box img {
+
+    width:100%;
+
+    height:100%;
+
+    object-fit:cover;
+
+}
+
+.logo-text {
+
+    font-size:24px;
+
+    font-weight:900;
+
+    color:#00eaff;
+
+    text-shadow:0 0 20px cyan;
+
+}
+
+@keyframes logoPulse {
+
+    from {
+
+        transform:scale(.96);
+
+        box-shadow:0 0 15px cyan;
+
+    }
+
+    to {
+
+        transform:scale(1.04);
+
+        box-shadow:
+
+        0 0 35px cyan,
+
+        0 0 65px purple;
+
+    }
+
+}
+
+
+/* SIDE METERS */
+
+.meter {
+
+    position:absolute;
+
+    top:42%;
+
+    z-index:4;
+
+    font-size:11px;
+
+    letter-spacing:2px;
+
+    color:#a8b9e5;
+
+    text-shadow:0 0 10px cyan;
+
+}
+
+.left-meter {
+
+    left:20px;
+
+}
+
+.right-meter {
+
+    right:20px;
+
+    text-align:right;
+
+}
+
+.meter strong {
+
+    display:block;
+
+    font-size:24px;
+
+    margin-top:7px;
+
+    color:#fff;
+
+}
+
+
+/* TRACK INFO */
+
+.track-info {
+
+    position:absolute;
+
+    bottom:160px;
+
+    left:20px;
+
+    right:20px;
+
+    text-align:center;
+
+    z-index:5;
+
+}
+
+.track-title {
+
+    font-size:16px;
+
+    font-weight:bold;
+
+    color:#fff;
+
+    text-shadow:0 0 15px cyan;
+
+    white-space:nowrap;
+
+    overflow:hidden;
+
+    text-overflow:ellipsis;
+
+}
+
+.track-sub {
+
+    font-size:10px;
+
+    color:#9ba7c9;
+
+    letter-spacing:3px;
+
+    margin-top:6px;
+
+}
+
+
+/* PLAYER CONTROL */
+
+.controls {
+
+    position:absolute;
+
+    bottom:35px;
+
+    left:0;
+
+    right:0;
+
+    z-index:6;
+
+    text-align:center;
+
+}
+
+.buttons {
+
+    display:flex;
+
+    justify-content:center;
+
+    align-items:center;
+
+    gap:18px;
+
+}
+
+.btn {
+
+    width:48px;
+
+    height:48px;
+
+    border-radius:50%;
+
+    border:1px solid #00eaff;
+
+    background:rgba(0,20,45,.8);
+
+    color:#fff;
+
+    font-size:18px;
+
+    box-shadow:0 0 15px rgba(0,220,255,.5);
+
+    cursor:pointer;
+
+}
+
+.btn.play {
+
+    width:62px;
+
+    height:62px;
+
+    font-size:24px;
+
+    background:linear-gradient(
+        135deg,
+        #006aff,
+        #9b00ff,
+        #ff0080
+    );
+
+    border:2px solid white;
+
+    box-shadow:
+
+    0 0 20px #00eaff,
+
+    0 0 40px #8b00ff;
+
+}
+
+.btn:active {
+
+    transform:scale(.9);
+
+}
+
+
+/* PROGRESS */
+
+.progress-area {
+
+    margin:15px auto 0;
+
+    width:85%;
+
+}
+
+#progress {
+
+    width:100%;
+
+    accent-color:#00eaff;
+
+}
+
+.time {
+
+    display:flex;
+
+    justify-content:space-between;
+
+    font-size:10px;
+
+    color:#9da9c9;
+
+}
+
+
+/* LIBRARY */
+
+.library {
+
+    position:absolute;
+
+    top:18px;
+
+    right:22px;
+
+    z-index:9;
+
+}
+
+.library button {
+
+    background:#11172b;
+
+    color:#00eaff;
+
+    border:1px solid #00eaff;
+
+    border-radius:8px;
+
+    padding:7px 12px;
+
+}
+
+#playlist {
+
+    display:none;
+
+    position:absolute;
+
+    top:35px;
+
+    right:0;
+
+    width:230px;
+
+    max-height:250px;
+
+    overflow-y:auto;
+
+    background:rgba(5,8,25,.97);
+
+    border:1px solid #00eaff;
+
+    box-shadow:0 0 25px #004cff;
+
+    padding:8px;
+
+}
+
+.song {
+
+    padding:10px;
+
+    font-size:12px;
+
+    border-bottom:1px solid #29304d;
+
+    cursor:pointer;
+
+    color:white;
+
+}
+
+.song:hover {
+
+    color:#00ffff;
+
+    background:#142344;
+
+}
+
+
+/* RESPONSIVE */
+
+@media(max-width:500px) {
+
+    .visualizer {
+
+        width:88vw;
+
+        height:88vw;
+
+        top:46%;
+
+    }
+
+    .meter {
+
+        font-size:9px;
+
+    }
+
+    .meter strong {
+
+        font-size:18px;
+
+    }
+
+    .left-meter {
+
+        left:12px;
+
+    }
+
+    .right-meter {
+
+        right:12px;
+
+    }
+
+    .track-info {
+
+        bottom:150px;
+
+    }
+
+}
+
 </style>
+
 </head>
+
+
 <body>
-<div class="shell">
-  <div class="topline">
-    <div class="brand">SYNAPSE <span>VISUALIZER</span></div>
-    <div class="live">● LIVE AUDIO REACTIVE</div>
-  </div>
 
-  <div class="stage-wrap">
-    <div class="stage" id="stage">
-      <canvas id="visual"></canvas>
-      <div class="overlay">
-        <div style="width:100%;text-align:center">
-          <div class="visual-title">SOUND • LIGHT • ENERGY</div>
-          <div class="subtitle">NEON MUSIC EXPERIENCE</div>
-        </div>
-        <div class="logo-zone">
-          <div class="orbit o3"></div><div class="orbit"></div><div class="orbit o2"></div>
-          <div class="logo-core" id="logoCore"></div>
-        </div>
-        <div class="track-bottom">
-          <div class="track-name" id="stageTrack">SYNAPSE MUSIC STUDIO</div>
-          <div class="tag">FEEL THE FREQUENCY</div>
-        </div>
-      </div>
-    </div>
-  </div>
+<div id="studio">
 
-  <div class="toolbar">
-    <div class="group">
-      <button id="prev">|◀</button><button class="primary" id="play">▶ PLAY</button><button id="next">▶|</button>
-      <button id="shuffle">🔀</button><button id="repeat">↻</button>
-    </div>
-    <div class="group">
-      <button id="fullscreen">⛶ FULL SCREEN</button>
-    </div>
-  </div>
+<div class="grid"></div>
 
-  <div class="seek-row">
-    <span id="elapsed">0:00</span><input id="seek" type="range" min="0" max="1000" value="0"><span id="duration">0:00</span>
-  </div>
-  <div class="toolbar" style="margin-top:0">
-    <div class="group"><span style="font-size:10px;color:#9cefff">VOLUME</span><input id="volume" type="range" min="0" max="1" step=".01" value=".85" style="width:100px"></div>
-    <div class="status" id="status">Ready — เลือกเพลงแล้วกด PLAY</div>
-  </div>
+<canvas id="particles"></canvas>
 
-  <div class="panel">
-    <div class="panel-head"><div class="panel-title">✦ SONG LIBRARY</div><div id="count" class="status"></div></div>
-    <div class="song-list" id="songList"></div>
-  </div>
-  <div class="note">การบันทึกจะจับภาพ Visualizer และเสียงเพลงรวมเป็นไฟล์วิดีโอจากเบราว์เซอร์ หากอุปกรณ์ไม่รองรับการบันทึก WebM ปุ่มบันทึกจะแจ้งสถานะให้ทราบ</div>
+<div class="scan"></div>
+
+
+<div class="header">
+
+<div>
+
+<div class="brand">SYNAPSE</div>
+
+<div class="subtitle">
+
+NEON MUSIC STUDIO / SOUND SYSTEM
+
 </div>
 
+</div>
+
+<div class="status">
+
+● AUDIO<br>
+
+● NEON SYSTEM<br>
+
+● READY
+
+</div>
+
+</div>
+
+
+<canvas id="spectrum"></canvas>
+
+
+<div class="meter left-meter">
+
+BASS ENERGY
+
+<strong id="bass">000</strong>
+
+AUDIO INPUT
+
+<br><br>
+
+<span id="state">STANDBY</span>
+
+</div>
+
+
+<div class="meter right-meter">
+
+TREBLE ENERGY
+
+<strong id="treble">000</strong>
+
+STEREO CHANNEL
+
+<br><br>
+
+<span> L / R ACTIVE </span>
+
+</div>
+
+
+<div class="visualizer">
+
+<canvas id="visual"></canvas>
+
+<div class="logo-box">
+
+<img id="logo" style="display:none">
+
+<div id="logoFallback" class="logo-text">
+
+SYNAPSE
+
+</div>
+
+</div>
+
+</div>
+
+
+<div class="library">
+
+<button onclick="toggleLibrary()">
+
+♫ SONGS
+
+</button>
+
+<div id="playlist"></div>
+
+</div>
+
+
+<div class="track-info">
+
+<div class="track-title" id="trackName">
+
+SYNAPSE NEON MUSIC STUDIO
+
+</div>
+
+<div class="track-sub">
+
+SOUND FREQUENCY / VISUAL EXPERIENCE
+
+</div>
+
+</div>
+
+
+<div class="controls">
+
+<div class="buttons">
+
+<button class="btn" onclick="previousTrack()">
+
+◀
+
+</button>
+
+<button class="btn play" onclick="togglePlay()" id="playBtn">
+
+▶
+
+</button>
+
+<button class="btn" onclick="stopMusic()">
+
+■
+
+</button>
+
+<button class="btn" onclick="nextTrack()">
+
+▶▶
+
+</button>
+
+</div>
+
+
+<div class="progress-area">
+
+<input type="range"
+id="progress"
+min="0"
+max="1000"
+value="0"
+oninput="seekMusic(this.value)">
+
+<div class="time">
+
+<span id="currentTime">00:00</span>
+
+<span id="duration">00:00</span>
+
+</div>
+
+</div>
+
+</div>
+
+
+<audio id="audio" preload="metadata"></audio>
+
+</div>
+
+</body>
+
+"""
+# =====================================================
+# JAVASCRIPT ENGINE
+# =====================================================
+
+html += r"""
+
 <script>
-const DATA = __PAYLOAD__;
-const tracks = DATA.tracks || [];
-const audio = new Audio();
-audio.preload = "auto";
-audio.volume = 0.85;
-let current = 0, playing = false, shuffled = false, repeating = false;
-let audioCtx = null, analyser = null, sourceNode = null;
-let recorder = null, chunks = [], recording = false;
-const canvas = document.getElementById("visual");
-const ctx = canvas.getContext("2d");
-const stage = document.getElementById("stage");
-const $ = id => document.getElementById(id);
-const status = msg => $("status").textContent = msg;
-const fmt = n => { if(!isFinite(n)) return "0:00"; let m=Math.floor(n/60),s=Math.floor(n%60);return m+":"+String(s).padStart(2,"0"); };
-const boost = v => Math.min(1, Math.pow(Math.max(0,(v-0.02)/0.98),0.55)*1.6);
 
-if(DATA.logo){
-  const img=document.createElement("img"); img.src=DATA.logo; img.alt="SYNAPSE"; $("logoCore").appendChild(img);
-}else{
-  $("logoCore").innerHTML='<div class="logo-fallback">S</div>';
+const tracks = __TRACKS__;
+
+const logoURL = __LOGO__;
+
+const audio = document.getElementById("audio");
+
+const playBtn = document.getElementById("playBtn");
+
+const trackName = document.getElementById("trackName");
+
+const playlist = document.getElementById("playlist");
+
+const progress = document.getElementById("progress");
+
+let currentTrack = 0;
+
+let audioContext = null;
+
+let analyser = null;
+
+let sourceNode = null;
+
+let frequencyData = null;
+
+let playing = false;
+
+let shuffle = false;
+
+let pulse = 0;
+
+
+const logo = document.getElementById("logo");
+
+if (logoURL) {
+
+    logo.src = logoURL;
+
+    logo.style.display = "block";
+
+    document.getElementById(
+        "logoFallback"
+    ).style.display = "none";
+
 }
 
-$("count").textContent = tracks.length + " TRACKS";
-tracks.forEach((t,i)=>{
-  const b=document.createElement("button"); b.className="song"; b.innerHTML='<span class="num">'+String(i+1).padStart(2,"0")+'</span><span class="songtext"></span>';
-  b.querySelector(".songtext").textContent=t.name;
-  b.addEventListener("click",()=>loadTrack(i,true)); $("songList").appendChild(b);
-});
 
-function drawList(){
-  [...$("songList").children].forEach((el,i)=>el.classList.toggle("active",i===current));
-  $("stageTrack").textContent=tracks[current]?.name || "SYNAPSE MUSIC STUDIO";
-}
-function loadTrack(i,autoplay=false){
-  if(!tracks.length)return;
-  current=(i+tracks.length)%tracks.length;
-  audio.src=tracks[current].src; audio.load(); drawList();
-  if(autoplay) playAudio();
-  else status("เลือกเพลง: "+tracks[current].name);
-}
-async function initAudio(){
-  if(audioCtx)return;
-  const AC=window.AudioContext||window.webkitAudioContext;
-  if(!AC)throw new Error("อุปกรณ์นี้ไม่รองรับ Web Audio");
-  audioCtx=new AC();
-  analyser=audioCtx.createAnalyser(); analyser.fftSize=1024; analyser.smoothingTimeConstant=.12; analyser.minDecibels=-88; analyser.maxDecibels=-12;
-  sourceNode=audioCtx.createMediaElementSource(audio);
-  sourceNode.connect(analyser); analyser.connect(audioCtx.destination);
-}
-async function playAudio(){
-  try{
-    await initAudio();
-    if(audioCtx.state==="suspended")await audioCtx.resume();
-    if(!audio.src)loadTrack(current,false);
-    await audio.play(); playing=true; $("play").textContent="Ⅱ PAUSE"; status("กำลังเล่น: "+tracks[current].name);
-  }catch(e){status("เล่นเพลงไม่สำเร็จ: "+e.message);}
-}
-function pauseAudio(){audio.pause();playing=false;$("play").textContent="▶ PLAY";status("หยุดชั่วคราว");}
-$("play").addEventListener("click",()=>playing?pauseAudio():playAudio());
-$("prev").addEventListener("click",()=>loadTrack(current-1,true));
-$("next").addEventListener("click",()=>loadTrack(current+1,true));
-$("shuffle").addEventListener("click",()=>{shuffled=!shuffled;$("shuffle").style.color=shuffled?"#ff7bdd":"#eaffff";status(shuffled?"เปิดสุ่มเพลง":"ปิดสุ่มเพลง");});
-$("repeat").addEventListener("click",()=>{repeating=!repeating;$("repeat").style.color=repeating?"#ff7bdd":"#eaffff";status(repeating?"เปิดเล่นซ้ำ":"ปิดเล่นซ้ำ");});
-audio.addEventListener("ended",()=>{if(repeating){audio.currentTime=0;playAudio();}else if(shuffled){let n=current;if(tracks.length>1)while(n===current)n=Math.floor(Math.random()*tracks.length);loadTrack(n,true);}else if(current<tracks.length-1)loadTrack(current+1,true);else pauseAudio();});
-audio.addEventListener("timeupdate",()=>{if(audio.duration){$("seek").value=audio.currentTime/audio.duration*1000;$("elapsed").textContent=fmt(audio.currentTime);$("duration").textContent=fmt(audio.duration);}});
-$("seek").addEventListener("input",()=>{if(audio.duration)audio.currentTime=Number($("seek").value)/1000*audio.duration;});
-$("volume").addEventListener("input",e=>audio.volume=Number(e.target.value));
-$("fullscreen").addEventListener("click",async()=>{
-  try{if(!document.fullscreenElement)await stage.requestFullscreen();else await document.exitFullscreen();}
-  catch(e){status("เบราว์เซอร์นี้ไม่อนุญาต Full Screen");}
-});
-loadTrack(0,false);
+/* =====================================
+   AUDIO ENGINE
+===================================== */
 
-// Canvas animation: spectrum, bass pulse, laser beams, particles and rotating energy rings.
-let W=0,H=0,dpr=1,particles=[];
-function resize(){
-  const r=stage.getBoundingClientRect(); dpr=Math.min(window.devicePixelRatio||1,2);
-  W=Math.max(1,r.width);H=Math.max(1,r.height);
-  canvas.width=Math.floor(W*dpr);canvas.height=Math.floor(H*dpr);
-  ctx.setTransform(dpr,0,0,dpr,0,0);
-  particles=Array.from({length:Math.max(45,Math.floor(W*H/8500))},()=>({
-    x:Math.random()*W,y:Math.random()*H,z:.4+Math.random()*1.8,
-    vx:(Math.random()-.5)*.35,vy:(Math.random()-.5)*.35,
-    r:.5+Math.random()*1.8,phase:Math.random()*6.28
-  }));
+function setupAudio() {
+
+    if (audioContext) return;
+
+    audioContext = new (
+        window.AudioContext ||
+        window.webkitAudioContext
+    )();
+
+    analyser = audioContext.createAnalyser();
+
+    analyser.fftSize = 512;
+
+    analyser.smoothingTimeConstant = 0.82;
+
+    sourceNode = audioContext.createMediaElementSource(
+        audio
+    );
+
+    sourceNode.connect(analyser);
+
+    analyser.connect(audioContext.destination);
+
+    frequencyData = new Uint8Array(
+        analyser.frequencyBinCount
+    );
+
 }
-window.addEventListener("resize",resize);setTimeout(resize,100);
-let tick=0;
-function frame(){
-  requestAnimationFrame(frame);tick+=.016;
-  if(!W||!H)return;
-  ctx.clearRect(0,0,W,H);
-  const bg=ctx.createRadialGradient(W*.5,H*.48,5,W*.5,H*.5,Math.max(W,H)*.72);
-  bg.addColorStop(0,"#101632");bg.addColorStop(.55,"#070b1b");bg.addColorStop(1,"#02030a");
-  ctx.fillStyle=bg;ctx.fillRect(0,0,W,H);
-  let bins=new Uint8Array(analyser?analyser.frequencyBinCount:512);
-  if(analyser)analyser.getByteFrequencyData(bins);
-  let bass=0,treble=0;
-  for(let i=1;i<Math.min(28,bins.length);i++)bass+=bins[i];
-  for(let i=65;i<Math.min(230,bins.length);i++)treble+=bins[i];
-  bass=boost((bass/27)/255);treble=boost((treble/165)/255);
-  const cx=W/2,cy=H*.5,base=Math.min(W,H)*.19;
-  // Moving luminous laser sheets.
-  ctx.save();ctx.globalCompositeOperation="screen";
-  for(let i=0;i<7;i++){
-    const y=(tick*38+i*H/7)%(H+100)-50;
-    const grad=ctx.createLinearGradient(0,y, W,y+30);
-    grad.addColorStop(0,"transparent");grad.addColorStop(.5,i%2?"#b52cff33":"#00eaff3b");grad.addColorStop(1,"transparent");
-    ctx.fillStyle=grad;ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(W,y+18+Math.sin(tick+i)*12);ctx.lineTo(W,y+27);ctx.lineTo(0,y+9);ctx.fill();
-  }
-  for(let i=0;i<5;i++){
-    const x=(Math.sin(tick*.35+i*1.7)*.5+.5)*W;
-    const g=ctx.createLinearGradient(x,0,x+Math.sin(tick+i)*W*.22,H);
-    g.addColorStop(0,"transparent");g.addColorStop(.48,i%2?"#ff2bc244":"#00eaff3d");g.addColorStop(1,"transparent");
-    ctx.strokeStyle=g;ctx.lineWidth=2+Math.sin(tick+i)*1.5;ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x+Math.sin(tick+i)*W*.22,H);ctx.stroke();
-  }
-  ctx.restore();
-  // Particle field.
-  ctx.save();ctx.globalCompositeOperation="lighter";
-  for(const p of particles){
-    p.x+=p.vx*p.z;p.y+=p.vy*p.z;
-    if(p.x<0)p.x=W;if(p.x>W)p.x=0;if(p.y<0)p.y=H;if(p.y>H)p.y=0;
-    const a=.28+.5*(.5+.5*Math.sin(tick*2+p.phase));
-    ctx.fillStyle=`rgba(115,225,255,${a})`;ctx.shadowBlur=8;ctx.shadowColor="#00cfff";
-    ctx.beginPath();ctx.arc(p.x,p.y,p.r*p.z,0,Math.PI*2);ctx.fill();
-  }
-  ctx.restore();
-  // Center reactive energy rings.
-  ctx.save();ctx.translate(cx,cy);ctx.globalCompositeOperation="lighter";
-  for(let ring=0;ring<4;ring++){
-    const rad=base*(.82+ring*.16)+bass*base*(ring%2? .13:.24);
-    ctx.beginPath();
-    for(let a=0;a<=Math.PI*2+.02;a+=.025){
-      const idx=Math.floor((a/(Math.PI*2))*bins.length)%bins.length;
-      const v=boost(bins[idx]/255);
-      const rr=rad+v*base*.34*Math.sin(a*9+tick*2+ring);
-      const x=Math.cos(a+tick*(ring%2?.12:-.09))*rr;
-      const y=Math.sin(a+tick*(ring%2?.12:-.09))*rr;
-      if(a===0)ctx.moveTo(x,y);else ctx.lineTo(x,y);
+
+
+/* =====================================
+   LOAD TRACK
+===================================== */
+
+function loadTrack(index, autoplay=true) {
+
+    if (!tracks.length) {
+
+        trackName.innerText = "NO MUSIC FILE FOUND";
+
+        return;
+
     }
-    ctx.closePath();ctx.strokeStyle=["#00f5ff","#a34dff","#ff39c8","#ffd66b"][ring];
-    ctx.lineWidth=1.4+ bass*2;ctx.shadowBlur=14+bass*18;ctx.shadowColor=ctx.strokeStyle;ctx.stroke();
-  }
-  // Large central radial spectrum burst: every audio spike stays around the logo.
-  const count=200;
-  for(let i=0;i<count;i++){
-    const a=i/count*Math.PI*2;
-    const v=boost((bins[Math.floor(i/count*bins.length)]||0)/255);
-    const inner=base*.60;
-    const outer=inner+14+v*base*2.55;
-    const hue=i%3===0?"#ff45d4":(i%3===1?"#27f6ff":"#a76aff");
-    ctx.strokeStyle=hue;ctx.lineWidth=i%5===0?3.5:2.1;
-    ctx.shadowBlur=17+v*32;ctx.shadowColor=hue;
-    ctx.beginPath();ctx.moveTo(Math.cos(a)*inner,Math.sin(a)*inner);
-    ctx.lineTo(Math.cos(a)*outer,Math.sin(a)*outer);ctx.stroke();
-  }
-  // Bass shockwave expands from the centre on each beat.
-  const pulse=base*(.90+bass*.85);
-  ctx.beginPath();ctx.arc(0,0,pulse,0,Math.PI*2);
-  ctx.strokeStyle=`rgba(0,245,255,${.18+bass*.5})`;
-  ctx.lineWidth=2+bass*5;ctx.shadowBlur=22+bass*30;ctx.shadowColor="#00efff";ctx.stroke();
-  ctx.restore();
-  // Subtle moving grid.
-  ctx.save();ctx.strokeStyle="#2a8fb51b";ctx.lineWidth=1;
-  const step=34,offset=(tick*10)%step;
-  for(let x=-step+offset;x<W;x+=step){ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,H);ctx.stroke();}
-  for(let y=-step+offset;y<H;y+=step){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(W,y);ctx.stroke();}
-  ctx.restore();
+
+    currentTrack = (
+        index + tracks.length
+    ) % tracks.length;
+
+    audio.src = tracks[currentTrack].src;
+
+    trackName.innerText = tracks[currentTrack].name;
+
+    progress.value = 0;
+
+    if (autoplay) {
+
+        playMusic();
+
+    }
+
+    renderPlaylist();
+
 }
-frame();
+
+
+/* =====================================
+   PLAY
+===================================== */
+
+async function playMusic() {
+
+    if (!tracks.length) return;
+
+    try {
+
+        setupAudio();
+
+        if (audioContext.state === "suspended") {
+
+            await audioContext.resume();
+
+        }
+
+        await audio.play();
+
+        playing = true;
+
+        playBtn.innerText = "Ⅱ";
+
+        document.getElementById(
+            "state"
+        ).innerText = "PLAYING";
+
+    } catch(e) {
+
+        document.getElementById(
+            "state"
+        ).innerText = "PRESS PLAY";
+
+    }
+
+}
+
+
+function togglePlay() {
+
+    if (!tracks.length) return;
+
+    if (audio.paused) {
+
+        playMusic();
+
+    } else {
+
+        audio.pause();
+
+        playing = false;
+
+        playBtn.innerText = "▶";
+
+        document.getElementById(
+            "state"
+        ).innerText = "PAUSED";
+
+    }
+
+}
+
+
+/* =====================================
+   STOP
+===================================== */
+
+function stopMusic() {
+
+    audio.pause();
+
+    audio.currentTime = 0;
+
+    playing = false;
+
+    playBtn.innerText = "▶";
+
+    document.getElementById(
+        "state"
+    ).innerText = "STOPPED";
+
+}
+
+
+/* =====================================
+   NEXT / PREVIOUS
+===================================== */
+
+function nextTrack() {
+
+    let next = currentTrack + 1;
+
+    if (shuffle && tracks.length > 1) {
+
+        next = Math.floor(
+            Math.random() * tracks.length
+        );
+
+    }
+
+    loadTrack(next, true);
+
+}
+
+
+function previousTrack() {
+
+    if (audio.currentTime > 3) {
+
+        audio.currentTime = 0;
+
+        return;
+
+    }
+
+    loadTrack(currentTrack - 1, true);
+
+}
+
+
+audio.addEventListener("ended", nextTrack);
+
+
+/* =====================================
+   PLAYLIST
+===================================== */
+
+function toggleLibrary() {
+
+    playlist.style.display =
+        playlist.style.display === "block"
+        ? "none"
+        : "block";
+
+}
+
+
+function renderPlaylist() {
+
+    playlist.innerHTML = "";
+
+    tracks.forEach((track, index) => {
+
+        const item = document.createElement("div");
+
+        item.className = "song";
+
+        item.innerText =
+            (index + 1) + ". " + track.name;
+
+        item.onclick = function() {
+
+            loadTrack(index, true);
+
+            playlist.style.display = "none";
+
+        };
+
+        playlist.appendChild(item);
+
+    });
+
+}
+
+
+/* =====================================
+   TIME / PROGRESS
+===================================== */
+
+function formatTime(seconds) {
+
+    if (!Number.isFinite(seconds)) {
+
+        return "00:00";
+
+    }
+
+    let minutes = Math.floor(seconds / 60);
+
+    let secs = Math.floor(seconds % 60);
+
+    return (
+        String(minutes).padStart(2,"0")
+        + ":"
+        + String(secs).padStart(2,"0")
+    );
+
+}
+
+
+function seekMusic(value) {
+
+    if (audio.duration) {
+
+        audio.currentTime =
+            (value / 1000) * audio.duration;
+
+    }
+
+}
+
+
+audio.addEventListener("timeupdate", function() {
+
+    if (audio.duration) {
+
+        progress.value =
+            (audio.currentTime / audio.duration) * 1000;
+
+        document.getElementById(
+            "currentTime"
+        ).innerText = formatTime(audio.currentTime);
+
+        document.getElementById(
+            "duration"
+        ).innerText = formatTime(audio.duration);
+
+    }
+
+});
+
+
+/* =====================================
+   VISUALIZER
+===================================== */
+
+const canvas = document.getElementById("visual");
+
+const ctx = canvas.getContext("2d");
+
+const spectrumCanvas =
+    document.getElementById("spectrum");
+
+const sctx = spectrumCanvas.getContext("2d");
+
+
+function resizeCanvas() {
+
+    const box = canvas.getBoundingClientRect();
+
+    const dpr = Math.min(
+        window.devicePixelRatio || 1,
+        2
+    );
+
+    canvas.width = box.width * dpr;
+
+    canvas.height = box.height * dpr;
+
+    ctx.setTransform(dpr,0,0,dpr,0,0);
+
+    const sw = spectrumCanvas.getBoundingClientRect();
+
+    spectrumCanvas.width = sw.width * dpr;
+
+    spectrumCanvas.height = sw.height * dpr;
+
+    sctx.setTransform(dpr,0,0,dpr,0,0);
+
+}
+
+
+window.addEventListener("resize", resizeCanvas);
+
+resizeCanvas();
+
+
+/* =====================================
+   DRAW CIRCULAR ENERGY
+===================================== */
+
+function drawVisual() {
+
+    const w = canvas.clientWidth;
+
+    const h = canvas.clientHeight;
+
+    const cx = w / 2;
+
+    const cy = h / 2;
+
+    const baseRadius = Math.min(w,h) * .31;
+
+    ctx.clearRect(0,0,w,h);
+
+    let bass = 0;
+
+    let treble = 0;
+
+    if (analyser && playing) {
+
+        analyser.getByteFrequencyData(
+            frequencyData
+        );
+
+        for (let i=0;i<35;i++) {
+
+            bass += frequencyData[i];
+
+        }
+
+        for (
+            let i=frequencyData.length-35;
+            i<frequencyData.length;
+            i++
+        ) {
+
+            treble += frequencyData[i];
+
+        }
+
+        bass = bass / 35;
+
+        treble = treble / 35;
+
+    } else {
+
+        pulse += .025;
+
+        bass = 15 + Math.sin(pulse) * 8;
+
+        treble = 10 + Math.cos(pulse) * 6;
+
+    }
+
+    document.getElementById("bass").innerText =
+        String(Math.round(bass)).padStart(3,"0");
+
+    document.getElementById("treble").innerText =
+        String(Math.round(treble)).padStart(3,"0");
+
+
+    const colors = [
+
+        "#00eaff",
+
+        "#a000ff",
+
+        "#ff007a",
+
+        "#ffd700",
+
+        "#00ff88",
+
+        "#ffffff"
+
+    ];
+
+
+    /* MULTI LAYER RINGS */
+
+    for (let layer=0;layer<5;layer++) {
+
+        ctx.beginPath();
+
+        const color = colors[layer];
+
+        for (let i=0;i<=240;i++) {
+
+            const angle =
+                i / 240 * Math.PI * 2;
+
+            let data = 0;
+
+            if (analyser && playing) {
+
+                const index = Math.floor(
+                    i / 240 * frequencyData.length
+                );
+
+                data = frequencyData[index] / 255;
+
+            } else {
+
+                data = Math.sin(
+                    angle * 8 + pulse
+                ) * .12;
+
+            }
+
+            const radius =
+                baseRadius
+                + layer * 12
+                + data * (25 + bass * .15);
+
+            const x = cx + Math.cos(angle) * radius;
+
+            const y = cy + Math.sin(angle) * radius;
+
+            if (i===0) {
+
+                ctx.moveTo(x,y);
+
+            } else {
+
+                ctx.lineTo(x,y);
+
+            }
+
+        }
+
+        ctx.closePath();
+
+        ctx.strokeStyle = color;
+
+        ctx.lineWidth = layer===0 ? 3 : 1.5;
+
+        ctx.shadowColor = color;
+
+        ctx.shadowBlur = 15 + bass * .08;
+
+        ctx.stroke();
+
+    }
+
+
+/* =====================================
+   DRAW CIRCULAR ENERGY
+===================================== */
+
+function drawVisual() {
+
+    const w = canvas.clientWidth;
+
+    const h = canvas.clientHeight;
+
+    const cx = w / 2;
+
+    const cy = h / 2;
+
+    const baseRadius = Math.min(w,h) * .31;
+
+    ctx.clearRect(0,0,w,h);
+
+    let bass = 0;
+
+    let treble = 0;
+
+    if (analyser && playing) {
+
+        analyser.getByteFrequencyData(
+            frequencyData
+        );
+
+        for (let i=0;i<35;i++) {
+
+            bass += frequencyData[i];
+
+        }
+
+        for (
+            let i=frequencyData.length-35;
+            i<frequencyData.length;
+            i++
+        ) {
+
+            treble += frequencyData[i];
+
+        }
+
+        bass = bass / 35;
+
+        treble = treble / 35;
+
+    } else {
+
+        pulse += .025;
+
+        bass = 15 + Math.sin(pulse) * 8;
+
+        treble = 10 + Math.cos(pulse) * 6;
+
+    }
+
+    document.getElementById("bass").innerText =
+        String(Math.round(bass)).padStart(3,"0");
+
+    document.getElementById("treble").innerText =
+        String(Math.round(treble)).padStart(3,"0");
+
+
+    const colors = [
+
+        "#00eaff",
+
+        "#a000ff",
+
+        "#ff007a",
+
+        "#ffd700",
+
+        "#00ff88",
+
+        "#ffffff"
+
+    ];
+
+
+    /* MULTI LAYER RINGS */
+
+    for (let layer=0;layer<5;layer++) {
+
+        ctx.beginPath();
+
+        const color = colors[layer];
+
+        for (let i=0;i<=240;i++) {
+
+            const angle =
+                i / 240 * Math.PI * 2;
+
+            let data = 0;
+
+            if (analyser && playing) {
+
+                const index = Math.floor(
+                    i / 240 * frequencyData.length
+                );
+
+                data = frequencyData[index] / 255;
+
+            } else {
+
+                data = Math.sin(
+                    angle * 8 + pulse
+                ) * .12;
+
+            }
+
+            const radius =
+                baseRadius
+                + layer * 12
+                + data * (25 + bass * .15);
+
+            const x = cx + Math.cos(angle) * radius;
+
+            const y = cy + Math.sin(angle) * radius;
+
+            if (i===0) {
+
+                ctx.moveTo(x,y);
+
+            } else {
+
+                ctx.lineTo(x,y);
+
+            }
+
+        }
+
+        ctx.closePath();
+
+        ctx.strokeStyle = color;
+
+        ctx.lineWidth = layer===0 ? 3 : 1.5;
+
+        ctx.shadowColor = color;
+
+        ctx.shadowBlur = 15 + bass * .08;
+
+        ctx.stroke();
+
+    }
+
+
+    /* OUTER ENERGY BARS */
+
+    for (let i=0;i<100;i++) {
+
+        const angle =
+            i / 100 * Math.PI * 2;
+
+        let value = 0;
+
+        if (analyser && playing) {
+
+            value =
+                frequencyData[i % frequencyData.length] / 255;
+
+        } else {
+
+            value =
+                Math.abs(Math.sin(pulse + i * .2)) * .25;
+
+        }
+
+        const r1 = baseRadius + 65;
+
+        const r2 = r1 + 8 + value * 45;
+
+        const x1 = cx + Math.cos(angle) * r1;
+
+        const y1 = cy + Math.sin(angle) * r1;
+
+        const x2 = cx + Math.cos(angle) * r2;
+
+        const y2 = cy + Math.sin(angle) * r2;
+
+        ctx.beginPath();
+
+        ctx.moveTo(x1,y1);
+
+        ctx.lineTo(x2,y2);
+
+        ctx.strokeStyle = colors[i % colors.length];
+
+        ctx.lineWidth = 2;
+
+        ctx.shadowBlur = 8;
+
+        ctx.shadowColor = colors[i % colors.length];
+
+        ctx.stroke();
+
+    }
+
+}
+
+
+/* =====================================
+   TOP SPECTRUM
+===================================== */
+
+function drawSpectrum() {
+
+    const w = spectrumCanvas.clientWidth;
+
+    const h = spectrumCanvas.clientHeight;
+
+    sctx.clearRect(0,0,w,h);
+
+    const bars = 65;
+
+    const gap = 4;
+
+    const barWidth = (w - gap * bars) / bars;
+
+    for (let i=0;i<bars;i++) {
+
+        let value = 0;
+
+        if (analyser && playing) {
+
+            const index = Math.floor(
+                i / bars * frequencyData.length
+            );
+
+            value = frequencyData[index] / 255;
+
+        } else {
+
+            value =
+                Math.abs(Math.sin(pulse + i * .3)) * .2;
+
+        }
+
+        const barHeight = 5 + value * h * .85;
+
+        const x = i * (barWidth + gap);
+
+        const y = h - barHeight;
+
+        const gradient = sctx.createLinearGradient(
+            0,y,0,h
+        );
+
+        gradient.addColorStop(0,"#ff00cc");
+
+        gradient.addColorStop(.45,"#00eaff");
+
+        gradient.addColorStop(1,"#0066ff");
+
+        sctx.fillStyle = gradient;
+
+        sctx.shadowColor = "#00eaff";
+
+        sctx.shadowBlur = 10;
+
+        sctx.fillRect(
+            x,y,barWidth,barHeight
+        );
+
+    }
+
+}
+
+
+/* =====================================
+   PARTICLES
+===================================== */
+
+const pCanvas = document.getElementById("particles");
+
+const pctx = pCanvas.getContext("2d");
+
+let particles = [];
+
+
+function resizeParticles() {
+
+    pCanvas.width = pCanvas.clientWidth;
+
+    pCanvas.height = pCanvas.clientHeight;
+
+}
+
+
+resizeParticles();
+
+window.addEventListener(
+    "resize",
+    resizeParticles
+);
+
+
+for (let i=0;i<100;i++) {
+
+    particles.push({
+
+        x:Math.random(),
+
+        y:Math.random(),
+
+        size:Math.random()*3+1,
+
+        speed:Math.random()*.0008+.0002,
+
+        color:colorsRandom()
+
+    });
+
+}
+
+
+function colorsRandom() {
+
+    const colors = [
+
+        "#00ffff",
+
+        "#ff00cc",
+
+        "#00ff66",
+
+        "#ffcc00",
+
+        "#ffffff",
+
+        "#0066ff"
+
+    ];
+
+    return colors[
+        Math.floor(Math.random()*colors.length)
+    ];
+
+}
+
+
+function drawParticles() {
+
+    const w = pCanvas.width;
+
+    const h = pCanvas.height;
+
+    pctx.clearRect(0,0,w,h);
+
+    particles.forEach(p => {
+
+        p.y -= p.speed * h;
+
+        if (p.y < 0) {
+
+            p.y = 1;
+
+            p.x = Math.random();
+
+        }
+
+        pctx.beginPath();
+
+        pctx.arc(
+            p.x*w,
+            p.y*h,
+            p.size,
+            0,
+            Math.PI*2
+        );
+
+        pctx.fillStyle = p.color;
+
+        pctx.shadowColor = p.color;
+
+        pctx.shadowBlur = 12;
+
+        pctx.fill();
+
+    });
+
+}
+
+
+/* =====================================
+   ANIMATION LOOP
+===================================== */
+
+function animate() {
+
+    if (analyser && playing) {
+
+        analyser.getByteFrequencyData(
+            frequencyData
+        );
+
+    }
+
+    drawVisual();
+
+    drawSpectrum();
+
+    drawParticles();
+
+    requestAnimationFrame(animate);
+
+}
+
+
+/* =====================================
+   START
+===================================== */
+
+if (tracks.length > 0) {
+
+    loadTrack(0,false);
+
+    document.getElementById(
+        "state"
+    ).innerText = "LIBRARY READY";
+
+} else {
+
+    document.getElementById(
+        "state"
+    ).innerText = "NO MUSIC";
+
+    trackName.innerText =
+        "ADD MUSIC TO APP FOLDER";
+
+}
+
+
+renderPlaylist();
+
+animate();
+
 
 </script>
-</body>
-</html>
-""".replace("__PAYLOAD__", payload)
 
-components.html(html, height=620, scrolling=False)
+</html>
+
+"""
+
+
+# =====================================================
+# INSERT DATA
+# =====================================================
+
+html = html.replace(
+    "__TRACKS__",
+    tracks_json
+)
+
+html = html.replace(
+    "__LOGO__",
+    logo_json
+)
+
+
+# =====================================================
+# DISPLAY
+# =====================================================
+
+components.html(
+    html,
+    height=850,
+    scrolling=False
+)
