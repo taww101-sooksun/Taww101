@@ -731,7 +731,7 @@ html_code = f"""
     isSeeking = false;
   }});
 
-  // อัปเดตค่า EQ
+// อัปเดตค่า EQ
   function updateEQUI() {{
     const b = parseFloat(bassSlider.value);
     const m = parseFloat(midSlider.value);
@@ -750,4 +750,101 @@ html_code = f"""
     s.addEventListener('input', () => {{
       presetBtns.forEach(b => b.classList.remove('active'));
       updateEQUI();
-   
+    }});
+  }});
+
+  const presets = {{
+    studio: [3, 1, 3],
+    bass: [8, 0, 2],
+    vocal: [-1, 5, 4],
+    flat: [0, 0, 0]
+  }};
+
+  presetBtns.forEach(btn => {{
+    btn.addEventListener('click', () => {{
+      presetBtns.forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      const [b, m, t] = presets[btn.dataset.preset];
+      bassSlider.value = b;
+      midSlider.value = m;
+      trebleSlider.value = t;
+      updateEQUI();
+    }});
+  }});
+
+  compStatus.addEventListener('click', () => {{
+    compEnabled = !compEnabled;
+    compStatus.textContent = compEnabled ? 'คุมเสียงแน่น: เปิด' : 'คุมเสียงแน่น: ปิด';
+    compStatus.style.color = compEnabled ? '#39ff14' : '#64748b';
+    connectGraph();
+  }});
+
+  // วาดกราฟสเปกตรัมพุ่งๆ + จุด Peak ลอยตก
+  function drawVisualizer() {{
+    requestAnimationFrame(drawVisualizer);
+
+    const w = canvas.getBoundingClientRect().width;
+    const h = canvas.getBoundingClientRect().height;
+    ctx.clearRect(0, 0, w, h);
+
+    if (!analyser) return;
+    analyser.getByteFrequencyData(dataArray);
+
+    // ดึงย่านเบสไปขับวงแหวนรอบโลโก้
+    let bassSum = 0;
+    for (let i = 0; i < 6; i++) bassSum += dataArray[i];
+    const bassAvg = bassSum / 6;
+    const scale = 1 + (bassAvg / 255) * 0.08;
+    const glow = 16 + (bassAvg / 255) * 32;
+    logoRing.style.transform = `scale(${{scale.toFixed(3)}})`;
+    logoRing.style.boxShadow = `0 0 ${{glow.toFixed(0)}}px rgba(0, 240, 255, 0.55)`;
+
+    // ใช้ 44 แท่งแรก (ช่วงความถี่ดนตรีที่ขยับสวยสุด)
+    const barCount = 44;
+    const gap = 3;
+    const barWidth = (w - gap * (barCount - 1)) / barCount;
+
+    if (peaks.length !== barCount) peaks = new Array(barCount).fill(0);
+
+    for (let i = 0; i < barCount; i++) {{
+      const val = dataArray[i] / 255;
+      const barH = Math.max(3, val * (h - 14));
+      const x = i * (barWidth + gap);
+      const y = h - barH;
+
+      // ไล่สีนีออนจากเขียว -> ฟ้า -> น้ำเงิน
+      const grad = ctx.createLinearGradient(0, h, 0, 0);
+      grad.addColorStop(0, '#0066ff');
+      grad.addColorStop(0.55, '#00f0ff');
+      grad.addColorStop(1, '#39ff14');
+
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.roundRect(x, y, barWidth, barH, [3, 3, 0, 0]);
+      ctx.fill();
+
+      // จุด Peak ยอดกราฟ
+      if (barH > peaks[i]) {{
+        peaks[i] = barH;
+      }} else {{
+        peaks[i] = Math.max(0, peaks[i] - 1.2);
+      }}
+
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(x, h - peaks[i] - 4, barWidth, 2.5);
+    }}
+  }}
+
+  // โหลดเพลงแรกเตรียมไว้เลย (และลองสั่งเล่นอัตโนมัติเผื่อเบราว์เซอร์อนุญาต)
+  loadTrack(0, false);
+  audio.play().then(() => {{
+    initAudioEngine();
+  }}).catch(() => {{
+    // เบราว์เซอร์บล็อก Autoplay ก่อนแตะจอครั้งแรก รอผู้ใช้กดปุ่มเล่น 1 ครั้ง
+  }});
+</script>
+</body>
+</html>
+"""
+
+components.html(html_code, height=820, scrolling=True)
